@@ -256,7 +256,7 @@ function canvasPainter(canvas, camera, faces, atlas) {
   }
 }
 
-export async function mountDie(container, onResult) {
+export async function mountDie(container, onResult, motion) {
   const canvas = document.createElement('canvas')
   canvas.setAttribute('role', 'button')
   canvas.setAttribute('aria-label', 'Tira il dado a venti facce')
@@ -271,15 +271,34 @@ export async function mountDie(container, onResult) {
   const painter = gl ? webglPainter(canvas, gl, camera, geometry, atlas) : canvasPainter(canvas, camera, faces, atlas)
   container.append(canvas)
 
-  const motion = matchMedia('(prefers-reduced-motion: reduce)')
   const events = new AbortController()
   const listen = (target, type, fn) => target.addEventListener(type, fn, { signal: events.signal })
-  let visible = true, destroyed = false, frame = 0, entrance = 0, drag, spin, result, fx
+  let visible = false, destroyed = false, frame = 0, drag, spin, result, fx
+  let entrance, goal = 0, velocity = 0, last = 0, measure = true
   const pose = faces[0].pose.clone()
   const axis = new Vector3(), turn = new Quaternion(), target = new Quaternion()
 
   function requestFrame() {
     if ((visible || spin) && !document.hidden && !destroyed && !frame) frame = requestAnimationFrame(render)
+  }
+
+  // Sample layout once per changed frame. A critically damped spring keeps
+  // angular velocity continuous when a wheel step reverses the direction.
+  function entranceAngle(now) {
+    if (measure) {
+      const top = container.getBoundingClientRect().top / innerHeight
+      goal = Math.max(0, Math.min(1, (top - .55) / .45))
+      entrance ??= goal
+      measure = false
+    }
+    const dt = last ? Math.min(.04, (now - last) / 1000) : 0
+    last = now
+    const rate = 18, decay = Math.exp(-rate * dt)
+    const offset = entrance - goal
+    const slope = velocity + rate * offset
+    entrance = goal + (offset + slope * dt) * decay
+    velocity = (velocity - rate * slope * dt) * decay
+    return entrance * Math.PI * .8
   }
 
   function render(now) {
@@ -288,7 +307,7 @@ export async function mountDie(container, onResult) {
     const time = motion.matches ? 0 : now / 1000
     let lift = .025 * Math.sin(time * 1.5)
     if (!drag) {
-      const angle = result || spin || motion.matches ? 0 : entrance * Math.PI * 2
+      const angle = result || spin || motion.matches ? 0 : entranceAngle(now)
       axis.set(.7, 1, .15).normalize()
       target.copy((spin?.face || result || faces[0]).pose)
       target.premultiply(turn.setFromAxisAngle(axis, angle + .095 * Math.sin(time * .84)))
@@ -368,27 +387,32 @@ export async function mountDie(container, onResult) {
     }
   })
   listen(canvas, 'click', e => { if (e.detail === 0) roll() })
-  function updateEntrance() {
-    if (!visible || result || motion.matches) return
-    entrance = Math.max(0, Math.min(1, (container.getBoundingClientRect().top / innerHeight - .65) / .4))
-  }
+  function markEntrance() { measure = true }
   const sizeObserver = new ResizeObserver(() => {
     const pixels = Math.min(1024, Math.round(container.clientWidth * Math.min(devicePixelRatio, 2)))
-    if (pixels > 0) painter.resize(pixels)
-    updateEntrance()
+    if (pixels > 0 && (pixels !== canvas.width || pixels !== canvas.height)) painter.resize(pixels)
+    markEntrance()
     requestFrame()
   })
   const viewObserver = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting
-    if (!visible) fx?.reset()
-    updateEntrance()
+    if (!visible) {
+      last = velocity = 0
+      fx?.reset()
+    }
+    markEntrance()
     requestFrame()
   })
   sizeObserver.observe(container)
   viewObserver.observe(container)
-  listen(window, 'scroll', updateEntrance)
+  listen(window, 'scroll', markEntrance)
+  listen(window, 'resize', markEntrance)
   listen(document, 'visibilitychange', requestFrame)
-  listen(motion, 'change', requestFrame)
+  listen(motion, 'change', () => {
+    entrance = velocity = last = 0
+    markEntrance()
+    requestFrame()
+  })
   return {
     roll,
     reset() {
@@ -396,7 +420,9 @@ export async function mountDie(container, onResult) {
       fx?.reset()
       canvas.setAttribute('aria-label', 'Tira il dado a venti facce')
       canvas.style.cursor = 'grab'
-      updateEntrance()
+      entrance = undefined
+      last = velocity = 0
+      markEntrance()
       requestFrame()
     },
     destroy() {

@@ -8,7 +8,14 @@ import { mountMotion } from './motion.js'
 import { mountTavern } from './tavern.js'
 
 const find = selector => document.querySelector(selector)
-const motion = matchMedia('(prefers-reduced-motion: reduce)')
+// Deliver one consistent preference to all painters for the entire frame.
+const preference = matchMedia('(prefers-reduced-motion: reduce)')
+const motion = new EventTarget()
+motion.matches = preference.matches
+preference.addEventListener('change', event => {
+  motion.matches = event.matches
+  motion.dispatchEvent(new Event('change'))
+})
 const header = find('.masthead')
 const toggle = find('.menu')
 const nav = [...document.querySelectorAll('nav a')]
@@ -45,9 +52,6 @@ matchMedia('(max-width: 960px)').addEventListener('change', () => showMenu(false
 const dialog = find('#cinema')
 const screen = find('.screen')
 const library = find('#library')
-mountWorlds(motion, chooseWorld)
-mountGallery(motion)
-const moveMarker = mountMotion(motion, nav)
 document.addEventListener('click', e => {
   const link = e.target.closest('a[data-video]')
   if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !dialog.showModal || location.protocol === 'file:') return
@@ -107,10 +111,13 @@ function showResult(number) {
   }
 }
 
-// Load Three only when approaching the last chapter, or on an immediate roll.
 let mount
+mountWorlds(motion, chooseWorld)
+mountGallery(motion)
+const moveMarker = mountMotion(motion, nav)
+// Build the die only when approaching the last chapter, or on an immediate roll.
 const loadDie = () => mount ??= import('./die.js')
-  .then(module => module.mountDie(find('#die'), showResult))
+  .then(module => module.mountDie(find('#die'), showResult, motion))
   .catch(() => ({ roll: () => showResult(1 + Math.floor(Math.random() * 20)) }))
 const observer = new IntersectionObserver(([entry]) => {
   if (entry.isIntersecting) {
@@ -134,7 +141,27 @@ const panTavern = mountTavern(tavern, motion)
 const relic = find('.relic')
 const dial = makeDial()
 stage.append(dial)
+const housing = document.createElement('canvas')
+housing.className = 'armillary'
+housing.setAttribute('aria-hidden','true')
+housing.hidden = true
+stage.append(housing)
 const halo = makeHalo(stage)
+let rings
+function prepareRings() {
+  if (motion.matches || rings || !window.WebGL2RenderingContext) return
+  import('./armillary.js').then(module => {
+    if (!motion.matches && !rings) {
+      rings = module.createArmillary(housing)
+      dirty = true
+    }
+  }).catch(() => { housing.hidden = true })
+}
+// Keep the engraved SVG as a complete fallback. Warm up the 3D layer outside
+// the scroll callback so it never blocks the first wheel event.
+if ('requestIdleCallback' in window) requestIdleCallback(prepareRings, {timeout: 1400})
+else setTimeout(prepareRings,500)
+motion.addEventListener('change',prepareRings)
 function portalMode() {
   find('.opening').classList.toggle('portal',!motion.matches)
 }
@@ -150,6 +177,8 @@ stage.addEventListener('focusin', e => {
 })
 
 let active = -1, travel = 0, visible = false, draw, frame = 0
+let target = 0, follow = 0, view = 0, stageHeight = 0, screenWidth = 0, offset = 0
+let dirty = true, realign = true
 let x = 0, y = 0, aimX = 0, aimY = 0, last = 0, age = 0
 let nextBreath = 1.65, nearDragon = false
 const bounds = new Float32Array(4)
@@ -172,12 +201,27 @@ stage.addEventListener('pointerleave',() => {
 function animate(now) {
   // Read the latest scroll position before painting the rim and the camera.
   // Both layers must use the same radius even during a fast touch gesture.
-  if (pending) update()
+  if (pending) measure()
   frame = 0
   if (motion.matches || !visible || document.hidden || dialog.open || library.open) return
-  const dt = last ? Math.min(100, now-last) : 0
+  const dt = last ? Math.min(64, now-last) : 16
   last = now
   age += dt / 1000
+  // Two cascaded low-pass filters give wheel steps a gentle onset and no
+  // overshoot. They affect only the effects, never scrollY, links or gestures.
+  if (travel !== target || follow !== target) {
+    const weight = 1-Math.exp(-Math.min(dt,40)/62)
+    follow += (target-follow)*weight
+    travel += (follow-travel)*weight
+    if (Math.abs(target-travel)+Math.abs(target-follow) < .00018) travel = follow = target
+    dirty = true
+  }
+  if (dirty) paintPortal()
+  if (target === 1 && travel === 1) {
+    stage.parentElement.classList.remove('in-view')
+    visible = false
+    return
+  }
   const ease = 1 - Math.exp(-dt/240)
   x += (aimX-x)*ease
   y += (aimY-y)*ease
@@ -195,6 +239,7 @@ function animate(now) {
   const zoom = 1+push+travel*.32
   landscape.style.transform = 'translate3d('+x*14+'px,'+y*9+'px,0) scale('+zoom+')'
   draw?.(age, travel, x, -y, pulse, bounds)
+  if (rings && !housing.hidden) rings.draw(age,x,y)
   halo.draw(age)
   fly(age, travel)
   frame = requestAnimationFrame(animate)
@@ -211,14 +256,28 @@ document.addEventListener('visibilitychange', resume)
 dialog.addEventListener('close', resume)
 library.addEventListener('close', resume)
 
-function update() {
+function measure() {
   pending = false
   const h = innerHeight
   const rects = chapters.map(section => section.getBoundingClientRect())
-  const stageHeight = stage.clientHeight
+  const height = stage.clientHeight
+  const width = stage.clientWidth
   const current = Math.max(0, rects.findLastIndex(r => r.top < h*.48))
   const progress = clamp(scrollY / Math.max(1, document.documentElement.scrollHeight-h))
-  const relicTop = relic.getBoundingClientRect().top
+  // Measure from the static chapter box. A transformed bounding box would
+  // feed the previous animation frame back into the next one.
+  const relicTop = rects.at(-1).top + relic.offsetTop
+  const reduce = motion.matches
+  // The text and artwork approach from opposite sides, then stay still
+  // while the visitor uses the chapter's controls.
+  for (const i of [2,3]) {
+    const distance = reduce ? 0 : smooth((rects[i].top/h - .23)/.65)
+    chapters[i].style.setProperty('--arrival', distance.toFixed(3))
+  }
+  const enter = reduce ? 1 : smooth((1.06-relicTop/h)/.55)
+  relic.style.opacity = .24+.76*enter
+  relic.classList.toggle('onstage',rects.at(-1).top < h)
+  relic.style.setProperty('--angle', (reduce ? 0 : Math.min(1,rects.at(-1).top/h)*52)+'deg')
   header.classList.toggle('scrolled', scrollY > 50)
   header.style.setProperty('--read',progress)
   if (active !== current) {
@@ -227,15 +286,38 @@ function update() {
     nav[current].setAttribute('aria-current','location')
     moveMarker(nav[current])
   }
-  visible = rects[1].top > 0
+  if (stageHeight !== height || screenWidth !== width) {
+    realign = true
+    stageHeight = height
+    screenWidth = width
+    stage.closest('.opening').style.setProperty('--stage-height',height+'px')
+  }
+  view = Math.min(stageHeight,h)
+  offset = rects[1].top
+  target = reduce ? 0 : clamp(1-offset/view)
+  if (realign || reduce || offset < -view*.2 || offset > view+1) {
+    travel = follow = target
+    realign = false
+  }
+  visible = !reduce && (offset > 0 || travel < 1)
   stage.parentElement.classList.toggle('in-view',visible)
+  embers.hidden = reduce
+  if (reduce) {
+    landscape.style.transform = ''
+    fly(0,1)
+  }
+  if (visible && draw === undefined) {
+    try { draw = atmosphere(embers) } catch { draw = null }
+  }
+  dirty = true
+  if (!visible || !frame) paintPortal()
+  resume()
+}
+
+function paintPortal() {
+  dirty = false
   const reduce = motion.matches
-  // The hero stays pinned while the real next chapter moves through
-  // the aperture. Its outer section still participates in native scrolling.
-  const view = Math.min(stageHeight, h)
-  const remaining = Math.max(0, rects[1].top)
-  travel = reduce ? 0 : clamp(1 - remaining/view)
-  const reveal = smooth((travel-.29)/.68)
+  const reveal = smooth((travel-.25)/.66)
   const fade = smooth(travel*2.35)
   lead.style.opacity = 1-fade
   lead.style.pointerEvents = fade > .8 ? 'none' : ''
@@ -243,51 +325,41 @@ function update() {
   foot.style.opacity = 1-smooth(travel*4.8)
   foot.style.pointerEvents = travel > .16 ? 'none' : ''
   landscape.style.opacity = 1-smooth(travel*1.6)*.68
-  embers.hidden = reduce
-  if (reduce) {
-    landscape.style.transform = ''
-    fly(0, 1)
-  }
-  if (visible && !reduce && draw === undefined) {
-    try { draw = atmosphere(embers) } catch { draw = null }
-  }
-  const radius = Math.hypot(innerWidth,view)*.51*reveal
-  const gap = Math.min(innerWidth,view)*.28
+  const radius = Math.hypot(screenWidth,view)*.51*reveal
+  const gap = Math.min(screenWidth,view)*.28
   const size = 2.45*radius + gap*(1.9-.85*reveal)
-  dial.style.opacity = smooth(travel*5-.26)*.96
+  const strength = smooth((travel-.075)/.22)*(1-smooth((travel-.69)/.22))
+  dial.style.opacity = strength*(rings ? .61 : .86)
   dial.style.top = (stageHeight-view/2)+'px'
   const baseSize = Math.min(1150,stageHeight*1.35)
   dial.style.width = baseSize+'px'
   dial.style.transform = 'translate(-50%,-50%) scale(' + (size/baseSize*(.15+smooth(travel*3.4)*.85)) + ') rotate(' + (travel*158) + 'deg)'
-  dial.style.visibility = travel > 0 && travel < 1 ? 'visible' : 'hidden'
+  dial.style.visibility = strength > 0 ? 'visible' : 'hidden'
   dial.style.setProperty('--gears', (-travel*310)+'deg')
-  halo.update(innerWidth,stageHeight,view,radius,travel)
-  const inPortal = !reduce && remaining > 0
-  tavernScene.style.transform = inPortal ? 'translate3d(0,' + (-remaining) + 'px,0)' : ''
+  housing.hidden = !rings || !strength
+  if (!housing.hidden) {
+    rings.pose(screenWidth,stageHeight,view,travel,size,strength)
+  }
+  halo.update(screenWidth,stageHeight,view,radius,travel)
+  const inPortal = !reduce && reveal < 1
   tavernScene.style.clipPath = inPortal ? 'circle(' + radius + 'px at 50% ' + view/2 + 'px)' : ''
-  const zoom = 1.21-.16*reveal
-  const drift = Math.max(-4,Math.min(4,-rects[1].top/h*7))
+  const zoom = 1.18-.13*reveal
+  const drift = offset > 0 ? (travel-1)*3 : Math.min(3,-offset/view*4)
   tavern.style.transform = reduce ? '' : 'scale(' + zoom + ') translateY(' + drift + '%)'
   panTavern(inPortal ? radius : 0,view,zoom,drift)
   tavernCopy.style.opacity = reduce ? 1 : smooth((travel-.54)/.25)
-  tavernCopy.classList.toggle('entered',reduce || travel > .55)
-  const enter = reduce ? 1 : smooth((1.05-relicTop/h)/.44)
-  relic.style.opacity = .12+.88*enter
-  relic.style.translate = enter < 1 ? '0 '+42*(1-enter)+'px' : ''
-  relic.classList.toggle('onstage',rects.at(-1).top < h)
-  relic.style.setProperty('--angle', (reduce ? 0 : rects.at(-1).top/h*78)+'deg')
-  resume()
+  if (reduce || travel > .55) tavernCopy.classList.add('entered')
 }
 
 let pending = false
 function requestUpdate() {
   if (pending) return
   pending = true
-  if (!frame) requestAnimationFrame(() => { if (pending) update() })
+  if (!frame) requestAnimationFrame(() => { if (pending) measure() })
 }
 addEventListener('scroll', requestUpdate, { passive: true })
 addEventListener('resize', requestUpdate)
-motion.addEventListener('change', requestUpdate)
+motion.addEventListener('change', () => { realign = true; requestUpdate() })
 new ResizeObserver(requestUpdate).observe(document.body)
 document.fonts.ready.then(requestUpdate)
-update()
+measure()

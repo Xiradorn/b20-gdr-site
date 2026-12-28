@@ -90,13 +90,12 @@ export function mountMotion(motion, links) {
   document.querySelectorAll('h1,h2').forEach(prepareTitle)
   surfaces(motion)
   const observer = new IntersectionObserver(entries => {
-    for (const {target, isIntersecting, boundingClientRect} of entries) {
-      // Reset only below the fold. Scrolling up never hides readable text.
-      if (isIntersecting || boundingClientRect.top > 0) {
-        target.classList.toggle('entered', isIntersecting)
-      }
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue
+      entry.target.classList.add('entered')
+      observer.unobserve(entry.target)
     }
-  })
+  }, { rootMargin: '55px 0px' })
   for (const node of document.querySelectorAll('.tools .chapter-copy, .archive-heading, .fate .chapter-copy, footer')) {
     observer.observe(node)
   }

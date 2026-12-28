@@ -17,9 +17,9 @@ before(async () => {
 })
 after(() => browser?.close())
 
-async function open(t, width, height, { reduced = false, webgl = true } = {}) {
+async function open(t, width, height, { reduced = false, webgl = true, hasTouch = false } = {}) {
   const page = await browser.newPage({
-    viewport: { width, height },
+    viewport: { width, height }, hasTouch,
     reducedMotion: reduced ? 'reduce' : 'no-preference',
   })
   const errors = []
@@ -65,7 +65,10 @@ test('Il portale segue lo scorrimento. Il film si chiude con Esc', async t => {
   await p.locator('iframe').waitFor({ state: 'detached' })
   await p.evaluate(() => scrollTo({ top: innerHeight * .52, behavior: 'instant' }))
   await p.waitForFunction(() => getComputedStyle(document.querySelector('.dial')).visibility === 'visible')
-  assert.match(await p.locator('.tavern').evaluate(el => el.style.clipPath), /^circle\([1-9]/)
+  await p.waitForFunction(() => /^circle\([1-9]/.test(document.querySelector('.tavern').style.clipPath))
+  assert.equal(await p.locator('.tavern').evaluate(el => el.getBoundingClientRect().top), 0)
+  await p.locator('.armillary').waitFor({state:'visible'})
+  assert.ok(await p.locator('.armillary').evaluate(el => el.width > 100 && !!el.getContext('webgl2')))
   await p.locator('nav a[href="#community"]').click()
   await p.waitForFunction(() => !document.querySelector('.tavern').style.clipPath)
   await p.locator('nav a[href="#inizio"]').click()
@@ -139,6 +142,61 @@ test('Menu mobile, raccolte e copertine singole con movimento ridotto', async t 
   }
 })
 
+test('Il trascinamento sfoglia le copertine senza aprire un video e lascia libera la rotella verticale', async t => {
+  const p = await open(t, 1366, 800)
+  await p.evaluate(() => document.querySelector('#giocate').scrollIntoView({behavior:'instant'}))
+  const track = p.locator('.covers')
+  const box = await track.boundingBox()
+  const x = box.x + box.width*.56, y = box.y + box.height*.45
+  await p.mouse.move(x, y)
+  await p.mouse.down()
+  await p.mouse.move(x-box.width*.29,y+2,{steps:10})
+  await p.mouse.up()
+  await p.waitForFunction(() => {
+    const rail = document.querySelector('.covers')
+    return rail.scrollLeft > rail.clientWidth*.3 && !rail.matches('.dragging,.settling')
+  })
+  assert.equal(await p.locator('dialog[open]').count(), 0)
+  const before = await p.evaluate(() => window.scrollY)
+  await p.mouse.wheel(0,120)
+  await p.waitForFunction(top => window.scrollY > top, before)
+  await p.evaluate(() => scrollTo({top:document.body.scrollHeight,behavior:'instant'}))
+  await p.evaluate(() => document.querySelector('#giocate').scrollIntoView({behavior:'instant'}))
+  assert.equal(await p.locator('dialog[open]').count(), 0)
+})
+
+test('Un passo di rotellina attraversa il portale con più fotogrammi e senza spostare la taverna', async t => {
+  const p = await open(t, 1366, 768, { webgl: false })
+  const values = await p.evaluate(async () => {
+    const room = document.querySelector('.tavern')
+    const radius = () => parseFloat(room.style.clipPath.split('(')[1])
+    const frame = () => new Promise(resolve => requestAnimationFrame(resolve))
+    scrollTo({top:360,behavior:'instant'})
+    for (let i=0;i<48;i++) await frame()
+    const samples = []
+    for (const top of [480,360]) {
+      const row = [radius()]
+      scrollTo({top,behavior:'instant'})
+      for (let i=0;i<44;i++) {
+        await frame()
+        if (Math.abs(room.getBoundingClientRect().top) > .5) throw Error('Taverna disallineata')
+        row.push(radius())
+      }
+      samples.push(row)
+    }
+    return samples
+  })
+  for (const path of values) {
+    const span = Math.abs(path.at(-1)-path[0])
+    assert.ok(span>150)
+    const direction = Math.sign(path.at(-1)-path[0])
+    const steps = path.slice(1).map((position,i)=>(position-path[i])*direction)
+    assert.ok(Math.max(...steps) < span*.3)
+    assert.ok(Math.min(...steps) >= -.1)
+  }
+  assert.equal(await p.locator('.armillary').isVisible(), false)
+})
+
 test('Archivio completo, filtri, ricerca, ordinamento e ritorno dal lettore', async t => {
   const p = await open(t, 1366, 768, { reduced: true })
   await p.locator('.browse').click()
@@ -172,11 +230,42 @@ test('Archivio completo, filtri, ricerca, ordinamento e ritorno dal lettore', as
   await p.locator('#library').waitFor({ state: 'hidden' })
 })
 
+test('Un gesto laterale sulla descrizione cambia mondo, quello verticale scorre la pagina', async t => {
+  const p = await open(t, 390, 844, { hasTouch: true, webgl: false })
+  const cdp = await p.context().newCDPSession(p)
+  await p.locator('#game-tools').evaluate(el => el.scrollIntoView({block:'center',behavior:'instant'}))
+  const swipe = async (dx,dy) => {
+    const box = await p.locator('.game-intro p').boundingBox()
+    const x = box.x+box.width/2, y = box.y+box.height/2
+    const send = (type,t) => cdp.send('Input.dispatchTouchEvent',{
+      type, touchPoints: type === 'touchEnd' ? [] : [{x:x+dx*t,y:y+dy*t}],
+    })
+    await send('touchStart',0)
+    for (let i=1;i<=6;i++) await send('touchMove',i/6)
+    await send('touchEnd',1)
+  }
+  const top = await p.evaluate(() => scrollY)
+  const active = p.locator('.worlds [aria-selected=true]')
+  await swipe(-118,3)
+  assert.equal(await active.getAttribute('id'),'game-vampire')
+  assert.equal(await p.locator('.realm span').textContent(),'Vampire')
+  await swipe(118,2)
+  assert.equal(await active.getAttribute('id'),'game-dnd')
+  assert.equal(await p.evaluate(() => scrollY),top)
+  await swipe(-5,-123)
+  await p.waitForFunction(y => scrollY > y+10,top)
+  assert.equal(await active.getAttribute('id'),'game-dnd')
+})
+
 test('Telegram e strumenti dedicati ai sei giochi di B20', async t => {
   const p = await open(t, 390, 844, { reduced: true })
   assert.equal(await p.locator('a[href*="discord"]').count(), 0)
   assert.equal(await p.locator('a[href="https://telegram.me/+_pBK8nBBIWlhOGRk"]').count(), 4)
   assert.equal(await p.getByRole('tab').count(), 6)
+  assert.deepEqual(await p.locator('[role=tab]').evaluateAll(tabs => tabs.map(tab => tab.id)),
+    ['game-dnd','game-vampire','game-dishonored','game-cyberpunk','game-werewolf','game-hunter'])
+  assert.equal(await p.locator('[role=tab][aria-selected=true]').getAttribute('id'), 'game-dnd')
+  assert.equal(await p.locator('.realm span').textContent(), 'Dungeons & Dragons')
   const tools = { vampire: 'mappa', werewolf: 'gruppo', hunter: 'gruppo',
     dishonored: 'master', cyberpunk: 'master', dnd: 'point-buy' }
   for (const [game,special] of Object.entries(tools)) {
@@ -193,7 +282,7 @@ test('Telegram e strumenti dedicati ai sei giochi di B20', async t => {
   await p.keyboard.press('ArrowRight')
   assert.equal(await p.locator('[role=tab]:focus').getAttribute('id'), 'game-vampire')
   await p.keyboard.press('ArrowDown')
-  assert.equal(await p.locator('[role=tab]:focus').getAttribute('id'), 'game-dishonored')
+  assert.equal(await p.locator('[role=tab]:focus').getAttribute('id'), 'game-werewolf')
 })
 
 test('Le scelte al tavolo cambiano la storia e il risultato del dado', async t => {

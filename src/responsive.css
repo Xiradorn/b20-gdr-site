@@ -52,7 +52,7 @@
   .archive-heading { flex-wrap: wrap; margin-bottom: 26px }
 }
 @media (max-width: 760px) {
-  :root { --edge: 6vw; --gutter: 7vw; scroll-padding-top: 64px }
+  :root { --edge: 6vw; --gutter: 7vw; --nav-offset: 64px }
   .masthead, .masthead.scrolled { height: 66px; gap: 13px }
   .brand { font-size: 29px }
   .join { font-size: 9px; gap: 8px; padding: 8px 13px; min-height: 37px; letter-spacing: .085em }

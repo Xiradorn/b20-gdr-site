@@ -34,7 +34,7 @@ export function makeHalo(stage) {
   if (!ctx) return { update() {}, draw() {} }
   stage.append(canvas)
   const tau = 2*Math.PI
-  const dust = Array.from({length:185},() => ({
+  const dust = Array.from({length:132},() => ({
     phase: Math.random(), direction: Math.random()*tau,
     depth: Math.random(), speed: .32+Math.random()*.55,
   }))
@@ -46,7 +46,7 @@ export function makeHalo(stage) {
   let width, height, center, edge, progress, scale, live = false
 
   function update(w,h,view,radius,travel) {
-    live = travel > .29 && travel < .97 && radius > 1
+    live = travel > .25 && travel < .91 && radius > 1
     canvas.hidden = !live
     if (!live) return
     if (w !== width || h !== height) {
@@ -67,7 +67,7 @@ export function makeHalo(stage) {
     ctx.clearRect(0,0,width,height)
     ctx.translate(width/2,center)
     ctx.globalCompositeOperation = 'lighter'
-    const power = Math.min(1,edge/65,(.97-progress)*10)
+    const power = Math.min(1,edge/65,(.91-progress)*10)
     const spread = Math.max(12, Math.min(42,edge*.18))
     const gold = ctx.createRadialGradient(0,0,edge,0,0,edge+spread)
     gold.addColorStop(0,'#ffe7a9')

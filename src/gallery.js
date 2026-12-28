@@ -40,6 +40,7 @@ function makeCover(story, open) {
     card.addEventListener('click', () => open(story))
   }
   card.className = 'cover'
+  card.draggable = false
   card.dataset.series = story.slug
   const cta = single ? (story.type === 'gdr' ? 'Rivedi la giocata' : 'Guarda il ' + story.type) : 'Scegli fra ' + story.episodes.length + ' video'
   card.innerHTML = `
@@ -157,6 +158,65 @@ function createArchive(motion) {
   return open
 }
 
+// Mouse only. Leave wheel, trackpad, touch and keyboard scrolling to the
+// browser, including its axis lock and normal vertical page scrolling.
+function bindDrag(track, settle) {
+  let drag, skipClick = false
+  track.addEventListener('pointerdown', event => {
+    skipClick = false
+    if (event.pointerType !== 'mouse' || event.button !== 0 || !event.isPrimary
+      || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+    drag = {
+      id: event.pointerId, x: event.clientX, y: event.clientY,
+      left: track.scrollLeft, lastX: event.clientX, time: event.timeStamp,
+      speed: 0, active: false,
+    }
+  })
+
+  track.addEventListener('pointermove', event => {
+    if (drag?.id !== event.pointerId) return
+    const dx = drag.x - event.clientX
+    if (!drag.active) {
+      const dy = Math.abs(event.clientY - drag.y)
+      if (Math.max(Math.abs(dx),dy) < 7) return
+      if (Math.abs(dx) < dy*1.25 || !(event.buttons & 1)) {
+        drag = null
+        return
+      }
+      track.setPointerCapture(event.pointerId)
+      drag.active = skipClick = true
+      track.classList.add('dragging')
+    }
+    const dt = Math.max(1,event.timeStamp - drag.time)
+    const velocity = (drag.lastX - event.clientX) / dt
+    drag.speed += (velocity - drag.speed) * (1-Math.exp(-dt/45))
+    drag.lastX = event.clientX
+    drag.time = event.timeStamp
+    track.scrollLeft = drag.left + dx
+  })
+
+  function release(event) {
+    if (drag?.id !== event.pointerId) return
+    if (drag.active) {
+      const speed = event.type === 'pointerup' ? drag.speed * Math.exp((drag.time-event.timeStamp)/50) : 0
+      const left = track.scrollLeft
+      track.classList.remove('dragging')
+      settle(left,speed)
+    }
+    drag = null
+  }
+  track.addEventListener('pointerleave', () => { if (!drag?.active) drag = null })
+  track.addEventListener('pointerup', release)
+  track.addEventListener('pointercancel', release)
+  track.addEventListener('lostpointercapture', release)
+  track.addEventListener('click', event => {
+    if (!skipClick || event.detail === 0) return
+    skipClick = false
+    event.preventDefault()
+    event.stopPropagation()
+  }, true)
+}
+
 // Native horizontal scrolling provides touch inertia and keyboard focus.
 // Arrow controls advance by one visible group, preserving the last full row.
 export function mountGallery(motion) {
@@ -167,9 +227,19 @@ export function mountGallery(motion) {
   const meter = by('.shelf-line i')
   const label = by('.shelf-count')
   let first = 0, visible = 0, step = 0
-  let onstage = false
+  let onstage = false, presented = motion.matches
+  let settleTimer = 0, destination = 0
+  if (!presented) track.classList.add('primed')
+
+  function restoreSnap() {
+    if (!settleTimer) return
+    clearTimeout(settleTimer)
+    settleTimer = 0
+    track.classList.remove('settling')
+  }
 
   function measure() {
+    restoreSnap()
     visible = Number(getComputedStyle(track).getPropertyValue('--tiles'))
     // Measure the whole rail to preserve fractional card widths at either end.
     step = (track.scrollWidth - track.clientWidth) / (cards.length - visible)
@@ -179,7 +249,9 @@ export function mountGallery(motion) {
 
   function position() {
     if (!step) return
-    const progress = Math.max(0, Math.min(cards.length-visible, track.scrollLeft/step))
+    const left = track.scrollLeft
+    const progress = Math.max(0, Math.min(cards.length-visible, left/step))
+    if (settleTimer && Math.abs(left-destination) < 1) restoreSnap()
     first = Math.round(progress)
     const range = visible === 1 ? first+1 : (first+1) + ' – ' + (first+visible)
     const value = range + ' / ' + cards.length
@@ -197,19 +269,45 @@ export function mountGallery(motion) {
     }
   }
 
+  function snap(index) {
+    track.scrollTo({ left: index*step, behavior: motion.matches ? 'instant' : 'smooth' })
+  }
+
   function page(direction) {
+    restoreSnap()
     const last = cards.length - visible
     let index = Math.max(0, Math.min(last,first + direction*visible))
     if (first === 0 && direction < 0) index = last
     if (first === last && direction > 0) index = 0
-    track.scrollTo({ left: index*step, behavior: motion.matches ? 'instant' : 'smooth' })
+    snap(index)
   }
 
+  for (const event of ['pointerdown','wheel','keydown']) {
+    track.addEventListener(event,restoreSnap,{ passive:true })
+  }
+  bindDrag(track,(left,speed) => {
+    // Let a quick flick carry at most one extra cover. Pausing before
+    // releasing the mouse always settles on the nearest one.
+    const coast = motion.matches ? 0 : Math.max(-.7,Math.min(.7,speed*135/step))
+    const index = Math.max(0,Math.min(cards.length-visible, Math.round(left/step + coast)))
+    destination = index*step
+    // Restoring mandatory snap before smooth scrolling would teleport the
+    // rail to its nearest slot first. Wait for arrival, with an interruption
+    // fallback in case the browser cancels scrolling before it gets there.
+    if (!motion.matches && Math.abs(left-destination) >= 1) {
+      track.classList.add('settling')
+      settleTimer = setTimeout(restoreSnap,700)
+    }
+    snap(index)
+  })
   by('.previous').addEventListener('click', () => page(-1))
   by('.next').addEventListener('click', () => page(1))
   track.addEventListener('scroll', position, { passive: true })
   motion.addEventListener('change', () => {
     if (motion.matches) {
+      restoreSnap()
+      presented = true
+      track.classList.remove('primed')
       cards.forEach(card => card.classList.remove('onstage'))
       track.scrollTo({ left: first*step, behavior: 'instant' })
     }
@@ -222,11 +320,13 @@ export function mountGallery(motion) {
   const watcher = new IntersectionObserver(([entry]) => {
     onstage = entry.isIntersecting
     position()
-    cards.forEach((card,i) => {
-      const entering = onstage && !motion.matches && i >= first && i < first+visible
-      if (entering) card.style.setProperty('--delay',(i-first)*75+'ms')
-      card.classList.toggle('onstage',entering)
+    if (!onstage || presented) return
+    presented = true
+    track.classList.remove('primed')
+    cards.slice(first,first+visible).forEach((card,i) => {
+      card.style.setProperty('--delay',i*75+'ms')
+      card.classList.add('onstage')
     })
-  })
+  }, { rootMargin: '0px 0px 56px' })
   watcher.observe(track)
 }

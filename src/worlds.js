@@ -1,33 +1,39 @@
 const games = [
   {
+    id: 'dnd', name: 'Dungeons & Dragons', edition: '5.5e · Regole 2024',
+    portrait: 'sheet-mondi crop-2',
+    color: '#efd38e', tool: 'Point Buy', path: 'point-buy',
+    text: 'Distribuisci 27 punti tra le caratteristiche, aggiungi i bonus del background ed esporta la scheda del tuo avventuriero in PDF.',
+  },
+  {
     id: 'vampire', name: 'Vampire', edition: 'The Masquerade · V5',
+    portrait: 'sheet-notte crop-0',
     color: '#f5796f', tool: 'Mappa relazionale', path: 'mappa',
     text: 'Scegli Clan e Discipline, tira i dadi Fame e traccia i legami tra la tua Coterie, i suoi alleati e i suoi rivali.',
   },
   {
-    id: 'werewolf', name: 'Werewolf', edition: 'The Apocalypse · W5',
-    color: '#86d9ca', tool: 'Scheda del Branco', path: 'gruppo',
-    text: 'Segui la Furia e le trasformazioni del tuo Garou. Nella scheda del Branco trovi il territorio e il Caern da proteggere.',
-  },
-  {
-    id: 'hunter', name: 'Hunter', edition: 'The Reckoning · H5',
-    color: '#f1b067', tool: 'Scheda della Cellula', path: 'gruppo',
-    text: 'Scegli il Credo del tuo cacciatore e tieni traccia di Disperazione e Pericolo per tutta la Cellula.',
-  },
-  {
     id: 'dishonored', name: 'Dishonored', edition: 'Il gioco di ruolo · 2d20',
+    portrait: 'sheet-mondi crop-0',
     color: '#94bde5', tool: 'Schermo del Master', path: 'master',
     text: 'Abbina abilità e stile, applica il Focus e gestisci Momentum e Caos mentre la missione si complica.',
   },
   {
     id: 'cyberpunk', name: 'Cyberpunk RED', edition: 'Interlock · d10',
+    portrait: 'sheet-mondi crop-1',
     color: '#f58be1', tool: 'Schermo del Master', path: 'master',
     text: 'Prepara il cyberdeck prima di entrare nella Rete. Segui le azioni NET e conta i round che mancano all’arrivo dei rinforzi.',
   },
   {
-    id: 'dnd', name: 'Dungeons & Dragons', edition: '5.5e · Regole 2024',
-    color: '#efd38e', tool: 'Point Buy', path: 'point-buy',
-    text: 'Distribuisci 27 punti tra le caratteristiche, aggiungi i bonus del background ed esporta la scheda del tuo avventuriero in PDF.',
+    id: 'werewolf', name: 'Werewolf', edition: 'The Apocalypse · W5',
+    portrait: 'sheet-notte crop-1',
+    color: '#86d9ca', tool: 'Scheda del Branco', path: 'gruppo',
+    text: 'Segui la Furia e le trasformazioni del tuo Garou. Nella scheda del Branco trovi il territorio e il Caern da proteggere.',
+  },
+  {
+    id: 'hunter', name: 'Hunter', edition: 'The Reckoning · H5',
+    portrait: 'sheet-notte crop-2',
+    color: '#f1b067', tool: 'Scheda della Cellula', path: 'gruppo',
+    text: 'Scegli il Credo del tuo cacciatore e tieni traccia di Disperazione e Pericolo per tutta la Cellula.',
   },
 ]
 
@@ -48,8 +54,9 @@ export function mountWorlds(motion, chooseWorld) {
     button.setAttribute('role','tab')
     button.setAttribute('aria-controls',panel.id)
     button.style.setProperty('--tone',game.color)
+    button.style.setProperty('--position',i)
     button.innerHTML = `
-      <span class="art-set sheet-${i < 3 ? 'notte' : 'mondi'} crop-${i%3}" aria-hidden="true"></span>
+      <span class="art-set ${game.portrait}" aria-hidden="true"></span>
       <span class="world-name">${game.name}</span>`
     button.addEventListener('click', () => activate(i))
     tabs.append(button)
@@ -79,47 +86,79 @@ export function mountWorlds(motion, chooseWorld) {
         <a href="${path}${dice}" ${external}>Tiradadi 3D ${arrow}</a>
       </div>`
     if (selected >= 0 && !motion.matches) {
-      const dx = Math.sign(index-selected)*16
-      for (const [i,node] of [panel.firstElementChild, ...panel.querySelectorAll('a')].entries()) {
+      const dx = Math.sign(index-selected)*8
+      for (const node of panel.children) {
         node.animate([
-          { opacity: 0, transform: 'translateX('+dx+'px)' },
+          { opacity: .8, transform: 'translateX('+dx+'px)' },
           { opacity: 1, transform: 'none' },
-        ], { duration: 360, delay: i*45, fill: 'backwards', easing: 'ease-out' })
+        ], { duration: 220, easing: 'ease-out' })
       }
     }
     selected = index
+    chooseWorld(game)
   }
 
   function activate(index) {
     select(index)
-    chooseWorld(games[index])
     if (panel.getBoundingClientRect().bottom > innerHeight) {
       panel.scrollIntoView({ block: 'nearest', behavior: motion.matches ? 'instant' : 'smooth' })
     }
   }
 
+  // Touch pointers are implicitly captured. Let the browser cancel a swipe
+  // for vertical scrolling or pinch zoom, and leave all links untouched.
+  let start
+  panel.addEventListener('pointerdown', event => {
+    start = event.pointerType === 'touch' && event.isPrimary && event.target.closest('.game-intro :is(h3,p)')
+      ? { id: event.pointerId, x: event.clientX, y: event.clientY } : null
+  })
+  panel.addEventListener('pointercancel', () => { start = null })
+  panel.addEventListener('pointerup', event => {
+    if (start?.id !== event.pointerId) return
+    const dx = start.x-event.clientX
+    const dy = start.y-event.clientY
+    start = null
+    if (Math.abs(dx) < Math.max(50,Math.abs(dy)*1.5)) return
+    select((selected+Math.sign(dx)+games.length)%games.length)
+  })
+
   tabs.addEventListener('keydown', event => {
-    const row = matchMedia('(max-width: 760px)').matches ? 3 : 1
+    if (event.altKey || event.ctrlKey || event.metaKey) return
+    const wrapped = matchMedia('(max-width: 760px)').matches
     const target = {
       ArrowRight: selected + 1, ArrowLeft: selected - 1,
-      ArrowDown: selected + row, ArrowUp: selected - row,
+      ArrowDown: wrapped ? selected + 3 : undefined,
+      ArrowUp: wrapped ? selected - 3 : undefined,
       Home: 0, End: games.length - 1,
     }[event.key]
     if (target === undefined) return
     event.preventDefault()
-    activate((target+games.length)%games.length)
+    select((target+games.length)%games.length)
     buttons[selected].focus()
   })
   select(0)
-  panel.addEventListener('click', event => {
-    if (event.target.closest('.ending-link')) chooseWorld(games[selected])
+
+  // Prepare the first frame before the observer fires. Once seen, the
+  // portraits and book stay in place even when scrolling back up.
+  if (!motion.matches) {
+    tabs.classList.add('arriving')
+    atlas.classList.add('arriving')
+  }
+  tabs.addEventListener('focusin', () => tabs.classList.remove('arriving'), { once: true })
+  motion.addEventListener('change', () => {
+    if (!motion.matches) return
+    tabs.classList.remove('arriving')
+    atlas.classList.remove('arriving')
+    for (const animation of panel.getAnimations({ subtree: true })) animation.cancel()
   })
 
   const animateBook = illuminate(atlas.querySelector('canvas'), motion)
   const watch = new IntersectionObserver(entries => {
-    for (const entry of entries) {
-      entry.target.classList.toggle('onstage', entry.isIntersecting)
-      if (entry.target === atlas) animateBook(entry.isIntersecting)
+    for (const {target, isIntersecting} of entries) {
+      if (target === atlas) animateBook(isIntersecting)
+      if (!isIntersecting) continue
+      target.classList.add('onstage')
+      if (target === tabs) watch.unobserve(tabs)
     }
   })
   watch.observe(tabs)

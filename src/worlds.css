@@ -60,7 +60,7 @@
 }
 
 .tools {
-  --accent: #f5796f;
+  --accent: #efd38e;
   background: radial-gradient(ellipse at 38% 55%, #142222, transparent 70%);
   padding-top: clamp(80px,7vw,135px);
   padding-bottom: 60px;
@@ -108,7 +108,10 @@
   aspect-ratio: .74;
   isolation: isolate;
   width: 100%;
+  min-width: 0;
+  scroll-margin-block: 20px;
   display: grid;
+  grid-template-columns: minmax(0,1fr);
   align-items: end;
   padding: 0 7px clamp(13px,1.35vw,25px);
   background: #0e1719;
@@ -126,29 +129,30 @@
   transition: transform .42s var(--ease);
 }
 .worlds button:is([aria-selected=true],:hover,:focus-visible) {
-  translate: 0 -9px;
+  translate: 0 -5px;
   box-shadow: 0 0 0 1px var(--tone),0 0 22px color-mix(in srgb,var(--tone) 22%,transparent);
 }
 .worlds button:is([aria-selected=true],:hover)::before { border-color: var(--tone) }
 .worlds button[aria-selected=true]::after { transform: translateX(-50%) rotate(45deg) scale(1) }
 .worlds .art-set { z-index: -1; filter: saturate(.77); transition: filter .4s }
 .worlds button:is([aria-selected=true],:hover) .art-set { filter: none }
-.worlds button:is([aria-selected=true],:hover) .art-set::before { scale: 1.08 }
+.worlds button:is([aria-selected=true],:hover) .art-set::before { scale: 1.045 }
 .worlds .art-set::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg,transparent 37%,#0206083b 52%,#030607fa 100%) }
-.world-name { font: 700 clamp(12px,1.09vw,21px)/1.2 Cinzel,Georgia,serif; color: var(--ivory); text-wrap: balance; text-shadow: 0 2px 6px #000 }
+.world-name { font: 700 clamp(12px,1.09vw,21px)/1.2 Cinzel,Georgia,serif; color: var(--ivory); text-wrap: balance; overflow-wrap: anywhere; text-shadow: 0 2px 6px #000 }
 .game-tools {
   scroll-margin-bottom: 24px;
   display: grid;
-  grid-template-columns: 1fr minmax(222px,30%);
+  grid-template-columns: minmax(0,1fr) minmax(222px,30%);
   align-items: center;
   gap: 5%;
   margin-top: clamp(24px, 2.7vw, 46px);
   border-block: 1px solid var(--line);
   padding: 18px 0;
 }
+.game-intro :is(h3,p) { touch-action: pan-y pinch-zoom }
 .game-tools h3 { margin: 0; font-size: clamp(31px,2.85vw,58px); display: flex; gap: 10px 24px; align-items: baseline; flex-wrap: wrap }
 .game-tools h3 span { font: 700 clamp(10px,.78vw,14px)/1.4 Manrope,sans-serif; text-transform: uppercase; letter-spacing: .16em; color: var(--accent) }
-.game-tools p { font-size: clamp(14px,1.06vw,19px); color: #cdd1ce; max-width: 62ch; margin-top: 12px; line-height: 1.7 }
+.game-tools p { font-size: clamp(14px,1.06vw,19px); color: #cdd1ce; max-width: 62ch; margin-top: 12px; line-height: 1.7; min-height: 3lh }
 .tool-links a { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 4px; font-size: clamp(13px,1.02vw,17px); transition: color .25s }
 .tool-links a+a { border-top: 1px solid #f7ebd423 }
 .tool-links a:hover { color: var(--accent) }
@@ -156,24 +160,17 @@
 .tool-links a:hover svg { transform: translate(3px,-3px) rotate(-35deg); color: var(--accent) }
 
 @media (prefers-reduced-motion:no-preference) {
-  .worlds button { transform-origin: center bottom }
-  .worlds.onstage button { animation: deal .85s var(--ease) backwards }
-  .worlds button:nth-child(2) { animation-delay: 65ms }
-  .worlds button:nth-child(3) { animation-delay: 130ms }
-  .worlds button:nth-child(4) { animation-delay: 195ms }
-  .worlds button:nth-child(5) { animation-delay: 260ms }
-  .worlds button:nth-child(6) { animation-delay: 325ms }
-  .atlas.onstage { animation: conjure 1.3s var(--ease) backwards }
-  @keyframes deal {
-    from { opacity: 0; transform: translate3d(-15px,34px,-50px) rotateY(-46deg) rotateX(-15deg) }
-    to { opacity: 1; transform: none }
-  }
-  @keyframes conjure {
-    from { opacity: .15; transform: perspective(800px) translate3d(0,38px,-120px) rotateX(18deg) }
-    to { opacity: 1; transform: none }
-  }
+  .worlds.arriving button { animation: deal .36s var(--ease) calc(var(--position)*25ms) backwards paused }
+  .atlas.arriving { animation: conjure .46s var(--ease) backwards paused }
+  .worlds.arriving.onstage button, .atlas.arriving.onstage { animation-play-state: running }
+  @keyframes deal { from { opacity: .74; transform: translateX(-12px) } }
+  @keyframes conjure { from { opacity: .8; transform: translateX(16px) } }
 }
-@media (prefers-reduced-motion: reduce) { .atlas canvas { display: none } }
+@media (prefers-reduced-motion: reduce) {
+  .atlas canvas { display: none }
+  .tools .worlds button:is([aria-selected=true],:hover,:focus-visible) { translate: none }
+  .tools .worlds button .art-set::before { scale: none }
+}
 @media (min-width:961px) and (max-width:1180px) {
   .masthead nav { gap: 21px }
   .masthead nav a { letter-spacing: .1em; font-size: 11px }
@@ -186,7 +183,7 @@
   .tools .gold { padding-inline: 17px; font-size: 10px }
   .tools .text-link { font-size: 10px }
   .worlds { gap: 9px }
-  .world-name { font-size: 11px }
+  .world-name { font-size: clamp(9.5px,1.25vw,11px) }
   .game-tools h3 span { display: block; width: 100% }
   .tools { padding-bottom: 36px }
 }
@@ -200,9 +197,9 @@
   .tools h2 { font-size: clamp(40px,10.6vw,65px); margin-top: 16px }
   .worlds { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px 9px }
   .worlds button { padding-bottom: 12px; aspect-ratio: .79 }
-  .world-name { font-size: clamp(10px,2.85vw,17px) }
+  .world-name { font-size: clamp(9.5px,2.8vw,17px) }
   .worlds button:is([aria-selected=true],:hover,:focus-visible) { translate: 0 -4px }
-  .game-tools { grid-template-columns: 1fr; gap: 12px; margin-top: 20px; padding-bottom: 8px }
+  .game-tools { grid-template-columns: minmax(0,1fr); gap: 12px; margin-top: 20px; padding-bottom: 8px }
   .game-tools h3 { font-size: 32px }
   .game-tools p { margin-top: 8px }
   .tool-links a { min-height: 44px }
@@ -214,6 +211,8 @@
   .realm span { font-size: 13px; margin-right: 2px; padding-right: 10px }
 }
 @media (max-width: 400px) {
+  .game-tools h3 { font-size: min(8.7vw,32px) }
+  .game-tools p { min-height: 4lh }
   .tools .actions { gap: 4px 11px }
   .tools .text-link { letter-spacing: .07em }
   .fate .actions .text-link { letter-spacing: .07em; font-size: 9px }

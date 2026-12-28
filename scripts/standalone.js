@@ -1,8 +1,8 @@
 import { build } from 'vite'
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 
-// Personal preview for file://. The deployed version keeps the 3D module
-// separate to avoid downloading it before someone reaches the last chapter.
+// Self-contained preview for file://. The hosted version loads the portal
+// and die independently and shares Three.js between both scenes.
 const { output } = await build({
   configFile: false,
   base: './',

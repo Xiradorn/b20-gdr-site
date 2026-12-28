@@ -33,6 +33,19 @@ h1.lettered em .ink {
   nav.guided::after { width: 5px; height: 5px; bottom: 1px; background: var(--gold); rotate: 45deg; box-shadow: 0 0 12px #fbcb68a6 }
 }
 @media (prefers-reduced-motion:no-preference) {
+  .directory .chapter-copy, .archive-heading {
+    transform: translateX(calc(max(-4vw,-64px) * var(--arrival,0)));
+    transition: transform .32s ease-out;
+  }
+  .atlas img, .atlas canvas, .bookshelf {
+    transform: translateX(calc(min(7vw,104px) * var(--arrival,0)));
+    transition: transform .32s ease-out;
+  }
+  .directory .chapter-copy:focus-within, .archive-heading:focus-within, .bookshelf:focus-within {
+    transform: none;
+  }
+  .relic::before, .relic .orbit { transition: transform .18s ease-out }
+  .relic { transition: opacity .18s ease-out }
   .masthead .brand, .masthead .join, .masthead nav a, .menu {
     animation: arrive .8s var(--ease) backwards;
     animation-delay: .1s;
@@ -132,7 +145,7 @@ h1.lettered em .ink {
   .masthead nav a { animation-duration: .53s }
 }
 @media (prefers-reduced-motion:reduce) {
-  .threshold { display: none }
+  .threshold, .armillary, #embers { display: none }
   .button:hover,.button:active,.text-link:hover svg,.socials a:hover { transform: none }
 }
 
@@ -146,9 +159,13 @@ h1.lettered em .ink {
       animation-timeline: --book;
     }
     .shelf-footer {
-      animation: lift-copy linear both;
+      animation: shelf-arrive linear both;
       animation-timeline: view();
-      animation-range: entry 0% entry 100%;
+      animation-range: entry 0% cover 21%;
+    }
+    @keyframes shelf-arrive {
+      from { opacity: .68; translate: 1.6% 0 }
+      to { opacity: 1; translate: 0 0 }
     }
     @keyframes atlas-depth {
       0% { translate: 0 7%; scale: .92 }

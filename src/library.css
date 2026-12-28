@@ -27,6 +27,12 @@
   scrollbar-width: none;
 }
 .covers::-webkit-scrollbar { display: none }
+.covers:is(.dragging,.settling) { scroll-snap-type: none }
+@media (any-pointer:fine) {
+  .covers, .covers .cover { cursor: grab; -webkit-user-select: none; user-select: none }
+  .covers:not(.dragging) .watch { cursor: pointer }
+  .covers.dragging, .covers.dragging .cover { cursor: grabbing }
+}
 .cover {
   text-align: left;
   scroll-snap-align: start;
@@ -42,29 +48,50 @@
 .cover::before { background: linear-gradient(transparent 25%,#04090b55 43%,#04090bf0 77%,#04090b 100%),radial-gradient(circle at var(--light-x,50%) var(--light-y,0%),#fce5b32e,transparent 45%) }
 .cover .watch svg, .story { transition: transform .48s var(--ease) }
 @media (hover:hover) and (prefers-reduced-motion:no-preference) {
-  .cover:hover { --up: -6px }
-  .cover:hover .art-set::before { scale: 1.07 }
-  .cover:hover .story { transform: translateY(-7px) }
-  .cover:hover .watch svg { transform: translateX(3px) }
+  .covers:not(.dragging) .cover:hover { --up: -6px }
+  .covers:not(.dragging) .cover:hover .art-set::before { scale: 1.07 }
+  .covers:not(.dragging) .cover:hover .story { transform: translateY(-7px) }
+  .covers:not(.dragging) .cover:hover .watch svg { transform: translateX(3px) }
 }
 .shelf-footer, .turns, .turns button { display: flex; align-items: center; gap: 16px }
 .shelf-footer { gap: clamp(20px,2.4vw,36px); margin-top: 6px }
 .shelf-line { flex: 1; background: var(--line); height: 1px; position: relative }
 .shelf-line i { position: absolute; height: 1px; inset: 0 auto; background: var(--gold); box-shadow: 0 0 10px #f4c5726b }
 .shelf-line i::after { content: ''; width: 7px; height: 7px; position: absolute; top: -3px; right: 0; background: var(--gold); transform: rotate(45deg) }
+@media (min-width:1050px) and (hover:hover) and (pointer:fine) {
+  .shelf-line::before {
+    content: '↔  Trascina per sfogliare';
+    position: absolute;
+    inset: auto 0 7px;
+    text-align: center;
+    color: #b6b9b2;
+    font-size: 11px;
+    letter-spacing: .06em;
+  }
+}
 .shelf-count { font: 600 19px/1 var(--serif); color: #efdab8; font-variant-numeric: lining-nums tabular-nums; min-width: 90px; text-align: right }
 .turns button { justify-content: center; width: 46px; height: 46px; color: var(--gold); border-radius: 50%; border: 1px solid #e6c482a0; transition: background .3s,color .3s }
 .turns button:hover { color: var(--ink); background: var(--gold) }
 .turns svg { width: 21px }
 .previous svg { transform: rotate(180deg) }
 @media (prefers-reduced-motion:no-preference) {
+  .covers.primed .cover { opacity: 0 }
   .cover .art-set { transform: translateX(var(--edge-pan,0)) scale(var(--edge-zoom,1)) }
+  .cover .art-set::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(113deg,transparent 23%,#ffd98620 42%,#fff5cf50 49%,#ffe8b220 53%,transparent 73%);
+    transform: translateX(calc(-9 * var(--edge-pan,0%)));
+    opacity: calc((var(--edge-zoom,1) - 1) * 7);
+  }
   .cover .story { translate: calc(-.5 * var(--edge-pan,0%)) 0 }
   .cover.onstage { animation: book-rise .82s var(--ease) var(--delay) backwards }
-  .cover.onstage .story { animation: emerge .64s var(--ease) calc(var(--delay) + 115ms) backwards }
+  .cover.onstage .story { animation: story-rise .64s var(--ease) calc(var(--delay) + 115ms) backwards }
   .cover.onstage .art-set { animation: open-cover 1.15s var(--ease) var(--delay) backwards }
   .cover.onstage::after { animation: trace-frame 1s var(--ease) var(--delay) backwards }
-  @keyframes book-rise { from { opacity: .14; translate: 0 22px; scale: .94 } }
+  @keyframes book-rise { from { opacity: 0; translate: 0 22px } }
+  @keyframes story-rise { from { opacity: 0; transform: translateY(14px) } }
   @keyframes open-cover { from { scale:1.17; rotate: y 11deg } to { scale:1; rotate:y 0deg } }
   @keyframes trace-frame {
     from { clip-path: inset(0 0 100%); border-color: var(--gold) }
