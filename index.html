@@ -16,10 +16,104 @@
   <link rel="stylesheet" href="/src/voyage.css">
   <link rel="stylesheet" href="/src/library.css">
   <link rel="stylesheet" href="/src/motion.css">
+  <link rel="stylesheet" href="/src/intro.css">
   <link rel="stylesheet" href="/src/cinema.css">
   <script type="module" src="/src/main.js"></script>
 </head>
 <body>
+  <div id="prologue" role="status" aria-label="Caricamento di B20" hidden>
+    <div class="constellation" aria-hidden="true"></div>
+    <div class="invocation" aria-hidden="true">
+      <div class="astrolabe">
+        <svg viewBox="-180 -180 360 360" fill="none">
+          <defs>
+            <linearGradient id="brass" x2=".8" y2="1">
+              <stop stop-color="#846040"/><stop offset=".25" stop-color="#f8d99a"/>
+              <stop offset=".48" stop-color="#ab7742"/><stop offset=".75" stop-color="#ffe2a0"/>
+              <stop offset="1" stop-color="#946139"/>
+            </linearGradient>
+            <g id="compass-point" stroke="url(#brass)">
+              <path d="M0 -167 5 -145 0 -129 -5 -145Z M-5 -145H5"/>
+              <path d="M0 -166V-131L-5 -145Z" fill="#edc780"/>
+              <path d="M0 -132 5 -116 0 -84 -5 -116Z M0 -129V-84"/>
+            </g>
+            <g id="bezel">
+              <circle r="23" fill="#081416" stroke="url(#brass)" stroke-width="1.25"/>
+              <circle r="19" stroke="#ae8552" opacity=".55"/>
+              <path d="M0 -28 3 -23 0 -18 -3 -23Z" fill="#f3cf86"/>
+            </g>
+          </defs>
+          <g stroke="url(#brass)" stroke-width=".8" fill="none">
+            <g class="star-map" opacity=".52">
+              <circle r="158"/><circle r="135"/><circle r="127"/>
+              <path d="M0 -143 124 71.5H-124Z M0 143 124 -71.5H-124Z"/>
+              <path d="M0 -143 124 -71.5V71.5L0 143 -124 71.5V-71.5Z"/>
+              <circle r="92"/><circle r="87" stroke-dasharray="1 4"/>
+            </g>
+            <g class="graduations">
+              <circle r="149" stroke-dasharray="1 6.802" stroke-width="6"/>
+              <circle r="151" stroke-dasharray="1.4 38.13" stroke-width="12"/>
+              <circle r="112" stroke-dasharray="1 4.86" stroke-width="3"/>
+            </g>
+            <use href="#compass-point" transform="rotate(30)"/><use href="#compass-point" transform="rotate(90)"/>
+            <use href="#compass-point" transform="rotate(150)"/><use href="#compass-point" transform="rotate(210)"/>
+            <use href="#compass-point" transform="rotate(270)"/><use href="#compass-point" transform="rotate(330)"/>
+            <circle r="79" opacity=".65"/><circle r="73" stroke-width="1.4"/>
+          </g>
+          <g class="orbit-spark">
+            <path d="M-125 -96A158 158 0 0 1 0 -158" stroke="url(#brass)" stroke-width="1.5" fill="none"/>
+            <path fill="#fff5c3" d="M0 -171 2 -160 13 -158 2 -156 0 -145 -2 -156 -13 -158 -2 -160Z"/>
+          </g>
+          <!-- D&D, Vampire, Dishonored, Cyberpunk RED, Werewolf, Hunter -->
+          <g class="insignia" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linejoin="round" stroke-linecap="round">
+            <g transform="translate(0 -143)"><use href="#bezel" stroke="none"/>
+              <path d="M0 -13 3 -8 2 4H-2L-3 -8Z M-7 2 -5 5H5L7 2 M0 5V11M-2 11H2"/></g>
+            <g transform="translate(124 -71.5)"><use href="#bezel" stroke="none" transform="rotate(60)"/>
+              <path d="M-11 -7Q0 -4 11 -7L7 9 4 -2Q0 0 -4 -2L-7 9Z M0 4 2 8Q0 12 -2 8Z"/></g>
+            <g transform="translate(124 71.5)"><use href="#bezel" stroke="none" transform="rotate(120)"/>
+              <path d="M-10 -9 0 -6 10 -9 8 3 0 12 -8 3Z M-8 -3 -3 -1 -5 2 -8 0 M3 -1 8 -3 8 0 5 2Z M0 0V7"/></g>
+            <g transform="translate(0 143)"><use href="#bezel" stroke="none" transform="rotate(180)"/>
+              <path d="M-7 -7H4L7 -4V7H-7Z M-3 -11V-7M2 -11V-7M-3 7V11M2 7V11M-11 -3H-7M-11 2H-7M7 -3H11M7 2H11 M1 -4 -2 0H2L-1 4"/></g>
+            <g transform="translate(-124 71.5)"><use href="#bezel" stroke="none" transform="rotate(240)"/>
+              <path d="M-11 7Q-8 -6 -3 -9L-6 2Z M-5 11Q-2 -5 4 -11L0 4Z M2 9Q6 -4 11 -7L7 4Z" fill="currentColor" stroke-width=".7"/></g>
+            <g transform="translate(-124 -71.5)"><use href="#bezel" stroke="none" transform="rotate(300)"/>
+              <path d="M0 -12V12M-3 -8 0 -12 3 -8 M-11 1Q0 -8 11 1L0 7Z M-3 10H3"/></g>
+          </g>
+        </svg>
+        <div class="omen"><img src="/sigil.svg" alt="" width="64" height="72"></div>
+      </div>
+      <div class="prologue-title"><i></i><span>B20</span><i></i></div>
+      <div class="prologue-motto">Sei mondi <b>✦</b> Un solo tavolo</div>
+    </div>
+  </div>
+  <script>
+    // Start before the main module loads. A broken or delayed module must never block the page.
+    (() => {
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+      if ((location.hash && location.hash !== '#inizio') || reduced.matches) return
+      try {
+        if (sessionStorage.getItem('b20:intro')) return
+        sessionStorage.setItem('b20:intro', '1')
+      } catch {
+        if (performance.getEntriesByType('navigation')[0]?.type === 'reload') return
+      }
+      const intro = document.getElementById('prologue')
+      const controller = new AbortController()
+      const options = {signal:controller.signal, passive:true}
+      const dismiss = () => {
+        intro.remove()
+        controller.abort()
+      }
+      const deadline = setTimeout(dismiss, 4500)
+      controller.signal.addEventListener('abort', () => clearTimeout(deadline))
+      for (const name of ['keydown','pointerdown','wheel','scroll','pagehide','hashchange']) {
+        window.addEventListener(name, dismiss, options)
+      }
+      reduced.addEventListener('change', dismiss, options)
+      intro.playback = controller
+      intro.hidden = false
+    })()
+  </script>
   <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <symbol id="twitch" viewBox="0 0 24 24"><path d="M5 0 1.5 4v16H7v4l4-4h3.5L22 12.5V0Zm15 11.6-3.6 3.6h-4L9 18.6v-3.4H5.5V2H20ZM16 5.2h1.7v5.3H16zm-4.9 0h1.8v5.3h-1.8z" fill-rule="evenodd"/></symbol>
     <symbol id="telegram" viewBox="0 0 24 24"><path d="M22.8 2.3c.75-.28 1.36.22 1.15 1.23l-3.68 17.38c-.19.95-.85 1.2-1.6.73l-5.62-4.14-2.7 2.6c-.31.31-.55.55-1.13.55l.4-5.73L20.06 5.5c.46-.4-.1-.63-.71-.21L6.43 13.42.87 11.69c-1.21-.38-1.24-1.21.25-1.8Z"/></symbol>

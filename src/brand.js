@@ -79,6 +79,16 @@ function die(ctx, angle, edges, numeral) {
   ctx.restore()
 }
 
+export function makeSealPainter(ctx) {
+  const numeral = makeNumeral()
+  const edges = ctx.createLinearGradient(-.52,-.88,.52,.88)
+  edges.addColorStop(0,'#fff6bd')
+  edges.addColorStop(.4,'#e2af55')
+  edges.addColorStop(.68,'#ffe3a2')
+  edges.addColorStop(1,'#b67e39')
+  return angle => die(ctx,angle,edges,numeral)
+}
+
 function light(ctx, t) {
   const pulse = Math.sin(t*Math.PI)
   ctx.save()
@@ -127,15 +137,10 @@ export function mountBrand(motion) {
       canvas.height = 360
       const ctx = canvas.getContext('2d')
       if (!ctx) return
-      const numeral = makeNumeral()
+      const paintSeal = makeSealPainter(ctx)
       seal.append(canvas)
       link.classList.add('rolling')
       ctx.setTransform(2.5,0,0,2.5,160,180)
-      const edges = ctx.createLinearGradient(-.52,-.88,.52,.88)
-      edges.addColorStop(0,'#fff6bd')
-      edges.addColorStop(.4,'#e2af55')
-      edges.addColorStop(.68,'#ffe3a2')
-      edges.addColorStop(1,'#b67e39')
       const start = performance.now()
       function paint(now) {
         const t = now-start
@@ -149,7 +154,7 @@ export function mountBrand(motion) {
           ctx.translate(0, -6*lift)
           ctx.scale(1+lift*.13,1+lift*.13)
           ctx.globalAlpha = mix
-          die(ctx,turn*tau,edges,numeral)
+          paintSeal(turn*tau)
           ctx.restore()
         }
         icon.style.opacity = 1-smooth(.25,1,mix)

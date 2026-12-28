@@ -20,7 +20,7 @@ before(async () => {
 })
 after(() => browser?.close())
 
-async function open(t, width, height, { reduced = false, webgl = true, hasTouch = false, uploads = [], local = false } = {}) {
+async function open(t, width, height, { reduced = false, webgl = true, hasTouch = false, uploads = [], local = false, duringIntro = false } = {}) {
   const page = await browser.newPage({
     viewport: { width, height }, hasTouch,
     reducedMotion: reduced ? 'reduce' : 'no-preference',
@@ -57,10 +57,57 @@ async function open(t, width, height, { reduced = false, webgl = true, hasTouch 
     })
   }
   await page.goto(local ? pathToFileURL(resolve('preview/B20.html')).href : site)
+  if (!duringIntro) await page.locator('#prologue').waitFor({state:'detached'})
   await page.evaluate(() => document.fonts.ready)
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
   return page
 }
+
+test('Il primo accesso accende i sei mondi e poi lascia il posto alla scena iniziale', async t => {
+  const page = await open(t, 1366, 768, { webgl:false, duringIntro:true })
+  const intro = page.locator('#prologue')
+  await intro.locator('.omen canvas').waitFor({state:'visible'})
+  assert.equal(await intro.locator('.insignia > g').count(), 6)
+  assert.equal(await page.locator('.masthead').isVisible(), false)
+  assert.equal(await page.locator('.masthead .brand canvas').count(), 0)
+  await page.locator('#prologue.leaving').waitFor({state:'visible'})
+  await intro.waitFor({state:'detached'})
+  assert.equal(await page.locator('.masthead').isVisible(), true)
+  assert.equal(await page.locator('#headline').isVisible(), true)
+  await page.reload()
+  assert.equal(await intro.count(), 0)
+})
+
+test('Anteprima locale, un tocco salta il prologo senza attivare i link sottostanti', async t => {
+  const page = await open(t, 320, 568, { local:true, hasTouch:true, webgl:false, duringIntro:true })
+  const intro = page.locator('#prologue')
+  await intro.locator('.omen canvas').waitFor({state:'visible'})
+  const motto = await intro.locator('.prologue-motto').boundingBox()
+  assert.ok(motto.x >= 0 && motto.x + motto.width <= 320 && motto.y + motto.height <= 568)
+  await page.touchscreen.tap(160,280)
+  await intro.waitFor({state:'detached'})
+  assert.equal(await page.locator('dialog[open]').count(), 0)
+  assert.equal(page.context().pages().length, 1)
+  await page.reload()
+  assert.equal(await intro.count(), 0)
+})
+
+test('Il prologo rispetta la riduzione del movimento e i link ai capitoli', async t => {
+  const page = await open(t, 390, 844, { webgl:false, duringIntro:true })
+  const intro = page.locator('#prologue')
+  await intro.locator('.omen canvas').waitFor({state:'visible'})
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await intro.waitFor({state:'detached'})
+  assert.equal(await page.locator('.brand canvas').count(), 0)
+  await page.evaluate(() => sessionStorage.clear())
+  await page.reload()
+  assert.equal(await intro.count(), 0)
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await page.evaluate(() => sessionStorage.clear())
+  await page.goto(site + '/?chapter=1#giocate')
+  assert.equal(await intro.count(), 0)
+  await page.waitForFunction(() => scrollY > innerHeight)
+})
 
 test('Il portale segue lo scorrimento. Il film si chiude con Esc', async t => {
   const p = await open(t, 1366, 768)
@@ -647,7 +694,8 @@ test('Ripresa locale, ritorno agli episodi, riavvio e indisponibilità del playe
 test('Anteprima desktop su consenso, una per volta, sospesa aprendo la galleria', async t => {
   const p = await open(t, 1366, 860)
   await p.evaluate(() => document.querySelector('#giocate').scrollIntoView({behavior:'instant'}))
-  const card = p.locator('.cover').first()
+  // Wait for the intersection observer to start the deal before measuring the card.
+  const card = p.locator('.cover.onstage').first()
   await card.evaluate(node => Promise.all(node.getAnimations().map(anim => anim.finished)))
   const box = await card.boundingBox()
   await p.mouse.move(box.x + 80, box.y + 250)

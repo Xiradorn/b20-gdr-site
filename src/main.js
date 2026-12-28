@@ -7,6 +7,8 @@ import { mountWorlds } from './worlds.js'
 import { makeRavens } from './ravens.js'
 import { atmosphere } from './atmosphere.js'
 import { makeDial, makeHalo } from './dial.js'
+import { mountBrand } from './brand.js'
+import { playIntro } from './intro.js'
 import { mountMotion } from './motion.js'
 import { mountTavern } from './tavern.js'
 
@@ -103,6 +105,13 @@ function showResult(number) {
 let mount
 mountWorlds(motion, chooseWorld)
 const moveMarker = mountMotion(motion, nav)
+let loading = true
+playIntro().then(() => {
+  loading = false
+  mountBrand(motion)
+  measure()
+  scheduleRings()
+})
 // Build the die only when approaching the last chapter, or on an immediate roll.
 const loadDie = () => mount ??= import('./die.js')
   .then(module => module.mountDie(find('#die'), showResult, motion))
@@ -147,8 +156,10 @@ function prepareRings() {
 }
 // Keep the engraved SVG as a complete fallback. Warm up the 3D layer outside
 // the scroll callback so it never blocks the first wheel event.
-if ('requestIdleCallback' in window) requestIdleCallback(prepareRings, {timeout: 1400})
-else setTimeout(prepareRings,500)
+function scheduleRings() {
+  if ('requestIdleCallback' in window) requestIdleCallback(prepareRings, {timeout: 1400})
+  else setTimeout(prepareRings,500)
+}
 motion.addEventListener('change',prepareRings)
 function portalMode() {
   find('.opening').classList.toggle('portal',!motion.matches)
@@ -233,7 +244,7 @@ function animate(now) {
   frame = requestAnimationFrame(animate)
 }
 function resume() {
-  if (!frame && visible && !motion.matches) frame = requestAnimationFrame(animate)
+  if (!loading && !frame && visible && !motion.matches) frame = requestAnimationFrame(animate)
 }
 addEventListener('pointermove', e => {
   if (e.pointerType !== 'mouse' || !visible) return
@@ -294,7 +305,7 @@ function measure() {
     landscape.style.transform = ''
     fly(0,1)
   }
-  if (visible && draw === undefined) {
+  if (!loading && visible && draw === undefined) {
     try { draw = atmosphere(embers) } catch { draw = null }
   }
   dirty = true
