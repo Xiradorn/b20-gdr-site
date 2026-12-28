@@ -50,7 +50,7 @@
 .shelf-footer, .turns, .turns button { display: flex; align-items: center; gap: 16px }
 .shelf-footer { gap: clamp(20px,2.4vw,36px); margin-top: 6px }
 .shelf-line { flex: 1; background: var(--line); height: 1px; position: relative }
-.shelf-line i { position: absolute; height: 1px; inset: 0 auto; background: var(--gold); transition: left .5s var(--ease), width .35s }
+.shelf-line i { position: absolute; height: 1px; inset: 0 auto; background: var(--gold); box-shadow: 0 0 10px #f4c5726b }
 .shelf-line i::after { content: ''; width: 7px; height: 7px; position: absolute; top: -3px; right: 0; background: var(--gold); transform: rotate(45deg) }
 .shelf-count { font: 600 19px/1 var(--serif); color: #efdab8; font-variant-numeric: lining-nums tabular-nums; min-width: 90px; text-align: right }
 .turns button { justify-content: center; width: 46px; height: 46px; color: var(--gold); border-radius: 50%; border: 1px solid #e6c482a0; transition: background .3s,color .3s }
@@ -58,18 +58,46 @@
 .turns svg { width: 21px }
 .previous svg { transform: rotate(180deg) }
 @media (prefers-reduced-motion:no-preference) {
-  .cover.onstage .story { animation: emerge .6s var(--ease) var(--delay) backwards }
-  .cover.onstage .art-set { animation: open-cover .76s var(--ease) var(--delay) backwards }
-  @keyframes open-cover { from { opacity:.32; scale:1.13; rotate: y 17deg } to { opacity:1; scale:1; rotate:y 0deg } }
+  .cover .art-set { transform: translateX(var(--edge-pan,0)) scale(var(--edge-zoom,1)) }
+  .cover .story { translate: calc(-.5 * var(--edge-pan,0%)) 0 }
+  .cover.onstage { animation: book-rise .82s var(--ease) var(--delay) backwards }
+  .cover.onstage .story { animation: emerge .64s var(--ease) calc(var(--delay) + 115ms) backwards }
+  .cover.onstage .art-set { animation: open-cover 1.15s var(--ease) var(--delay) backwards }
+  .cover.onstage::after { animation: trace-frame 1s var(--ease) var(--delay) backwards }
+  @keyframes book-rise { from { opacity: .14; translate: 0 22px; scale: .94 } }
+  @keyframes open-cover { from { scale:1.17; rotate: y 11deg } to { scale:1; rotate:y 0deg } }
+  @keyframes trace-frame {
+    from { clip-path: inset(0 0 100%); border-color: var(--gold) }
+    to { clip-path: inset(0) }
+  }
+  .turns svg { transition: translate .4s var(--ease) }
+  .turns .next:hover svg { translate: 4px }
+  .turns .previous:hover svg { translate: -4px }
+
+  dialog[open] { animation: unveil .48s var(--ease) backwards }
+  dialog[open]::backdrop { animation: veil .36s ease-out backwards }
+  #cinema[open] .screen { animation: aperture .57s var(--ease) backwards }
+  .episode.revealed, .no-results.revealed { animation: present-row .38s var(--ease) var(--wait) backwards }
+  .episode.refined, .no-results.refined { animation: veil .16s ease-out backwards }
+  @keyframes veil { from { opacity: 0 } }
+  @keyframes unveil {
+    from { opacity: 0; transform: perspective(1100px) translate3d(0,22px,-64px) rotateX(-4deg) }
+    to { opacity: 1; transform: perspective(1100px) translate3d(0,0,0) rotateX(0deg) }
+  }
+  @keyframes aperture { from { clip-path: inset(48% 0) } to { clip-path: inset(0) } }
+  @keyframes present-row { from { opacity: 0; transform: translateY(12px) } }
 }
 #library {
+  --extent: 88svh;
   width: min(94vw,870px);
-  max-height: 88svh;
+  max-height: var(--extent);
   background: linear-gradient(130deg,#142425,#0a1214 70%);
   padding: clamp(18px,2.4vw,36px);
   overscroll-behavior: contain;
 }
 #library[open] { display: flex; flex-direction: column }
+/* Keep the search and filters under the pointer as the result count changes. */
+#library:has(.filters:not([hidden])) { margin-block: calc((100dvh - var(--extent))/2) auto }
 #library [hidden] { display: none }
 #library .film-header { gap: 15px; margin-bottom: 20px }
 #library .film-header h3 { font-size: clamp(32px,3vw,48px); margin-top: 8px }
@@ -82,17 +110,28 @@
 .search:focus-within { border-color: var(--gold) }
 .search input { font: inherit; color: var(--ivory); width: 100%; min-width: 0; height: 44px; outline: 0; border: none; background: none; font-size: 14px }
 .search input::placeholder { color: #adb9b8 }
-.kinds { gap: 6px; justify-content: space-between }
+.kinds { gap: 6px; justify-content: space-between; position: relative; isolation: isolate }
+.kinds::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--tab-w,0);
+  transform: translateX(var(--tab-x,0));
+  background: var(--gold);
+  clip-path: var(--cut);
+  z-index: -1;
+  transition: transform .36s var(--ease), width .36s var(--ease);
+}
 .kinds button, .library-info, .no-results { font-size: 13px; font-weight: 700 }
 .kinds button { padding: 10px 12px; color: #ccd4d2; min-height: 42px; transition: color .25s, background .25s }
 .kinds button:hover, .sort:hover, .view-all:hover { color: var(--gold) }
-.kinds button[aria-pressed=true] { color: var(--ink); background: var(--gold); clip-path: var(--cut) }
+.kinds button[aria-pressed=true] { color: var(--ink) }
 .library-info { justify-content: space-between; min-height: 45px; font-size: 12px; color: #d3ded9 }
 .found { color: var(--gold) }
 .view-all { gap: 10px }
 .view-all svg { width: 15px }
 .library-info button { padding-block: 10px }
-.videos { overflow-y: auto; overscroll-behavior: contain; border-block: 1px solid var(--line); min-height: 88px; scrollbar-width: thin; scrollbar-color: #b39963 #080e10 }
+.videos { position: relative; overflow-y: auto; overscroll-behavior: contain; border-block: 1px solid var(--line); min-height: 88px; scrollbar-width: thin; scrollbar-color: #b39963 #080e10 }
 .episode { display: grid; grid-template-columns: 90px 1fr auto; align-items: center; gap: 18px; padding: 12px 14px 12px 0; transition: background-color .25s }
 .episode + .episode { border-top: 1px solid #e6cb912b }
 .episode:hover { background-color: #ddbc7510 }
@@ -139,7 +178,7 @@
   #library .film-header { margin-bottom: 12px }
   #library .film-header h3 { font-size: 28px }
   #library .eyebrow { font-size: 9px }
-  #library[open] { max-height: 94svh }
+  #library[open] { --extent: 94svh }
   .search input { font-size: 16px }
 }
 @media (max-width: 370px) {
@@ -151,7 +190,7 @@
   .turns { gap: 6px }
 }
 @media (max-height: 480px) and (orientation: landscape) {
-  #library[open] { max-height: 96dvh; padding: 10px 16px }
+  #library[open] { --extent: 96dvh; padding: 10px 16px }
   #library .film-header { margin-bottom: 5px }
   #library .film-header h3 { font-size: 24px; margin: 0 }
   #library .eyebrow { display: none }

@@ -72,6 +72,46 @@ test('Il portale segue lo scorrimento. Il film si chiude con Esc', async t => {
   await p.waitForFunction(() => scrollY === 0)
 })
 
+test('Parole, fuoco e portale seguono la preferenza di movimento anche a pagina aperta', async t => {
+  const p = await open(t, 390, 844)
+  const title = p.getByRole('heading', { name: 'Tira il dado. Scrivi la storia.' })
+  assert.equal(await title.locator('.ink').count(), 6)
+  // Failed shader compilation must not silently fall back on WebGL-capable devices.
+  await p.waitForFunction(() => {
+    const gl = document.querySelector('#embers').getContext('webgl2')
+    const program = gl?.getParameter(gl.CURRENT_PROGRAM)
+    return program && gl.getUniformLocation(program, 'pulse') !== null
+  })
+  await p.evaluate(() => scrollTo({top: innerHeight*.56,behavior:'instant'}))
+  await p.locator('.threshold').waitFor({state:'visible'})
+  await p.emulateMedia({reducedMotion:'reduce'})
+  await p.locator('#embers').waitFor({state:'hidden'})
+  await p.locator('.threshold').waitFor({state:'hidden'})
+  await p.locator('.inn-frame canvas').waitFor({state:'hidden'})
+  assert.equal(await p.locator('.opening.portal').count(), 0)
+  assert.equal(await p.locator('.tavern').evaluate(el => el.style.clipPath), '')
+  assert.ok(await p.evaluate(() => !document.getAnimations().some(a => a.playState === 'running')))
+  await p.emulateMedia({reducedMotion:'no-preference'})
+  await p.locator('.threshold').waitFor({state:'visible'})
+  await p.locator('#embers').waitFor({state:'visible'})
+})
+
+test('L’archivio anima i risultati visibili mantenendo le posizioni dei filtri', async t => {
+  const p = await open(t, 1280, 800)
+  await p.evaluate(() => document.querySelector('#giocate').scrollIntoView({behavior:'instant'}))
+  await p.locator('.browse').click()
+  const gameplay = p.locator('[data-kind=gameplay]')
+  await p.locator('#library').evaluate(node => Promise.all(node.getAnimations().map(anim => anim.finished)))
+  const before = await gameplay.boundingBox()
+  assert.ok(await p.locator('.episode.revealed').count() > 0)
+  await gameplay.click()
+  assert.equal(await p.locator('.episode').count(), 6)
+  const after = await gameplay.boundingBox()
+  assert.ok(Math.abs(before.y-after.y)<1)
+  await p.keyboard.press('Escape')
+  await p.locator('#library').waitFor({state:'hidden'})
+})
+
 test('Menu mobile, raccolte e copertine singole con movimento ridotto', async t => {
   const p = await open(t, 390, 844, { reduced: true })
   assert.equal(await p.locator('#embers').isVisible(), false)

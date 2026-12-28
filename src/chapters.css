@@ -8,6 +8,7 @@
 .tavern { justify-content: flex-end; background: #070e10 }
 .roll { min-width: 193px }
 .inn-visual { position: absolute; inset: 0 24% 0 0; z-index: -1; overflow: hidden }
+.inn-frame { position: absolute; inset: 0 }
 .inn-visual img { width: 100%; height: 100%; object-fit: cover; object-position: 30% 50% }
 .inn-visual::after {
   content: '';

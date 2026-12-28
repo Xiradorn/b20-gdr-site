@@ -2,7 +2,9 @@ import {
   CanvasTexture, Float32BufferAttribute, IcosahedronGeometry, Matrix4, Mesh,
   PerspectiveCamera, Quaternion, Scene, ShaderMaterial, Vector3, WebGLRenderer,
 } from 'three'
+import { makeDieFx } from './die-fx.js'
 
+const rollDuration = 1450
 // The face order follows IcosahedronGeometry. Opposite faces add up to 21.
 const values = [20, 2, 12, 10, 8, 18, 14, 16, 17, 15, 11, 9, 19, 1, 13, 4, 6, 3, 7, 5]
 const tile = 384
@@ -272,7 +274,7 @@ export async function mountDie(container, onResult) {
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   const events = new AbortController()
   const listen = (target, type, fn) => target.addEventListener(type, fn, { signal: events.signal })
-  let visible = true, destroyed = false, frame = 0, entrance = 0, drag, spin, result
+  let visible = true, destroyed = false, frame = 0, entrance = 0, drag, spin, result, fx
   const pose = faces[0].pose.clone()
   const axis = new Vector3(), turn = new Quaternion(), target = new Quaternion()
 
@@ -293,7 +295,7 @@ export async function mountDie(container, onResult) {
       target.premultiply(turn.setFromAxisAngle(axis.set(0, 0, 1), .048 * Math.sin(time * .6)))
     }
     if (spin) {
-      const t = motion.matches ? 1 : Math.min(1, Math.max(0, (now - spin.start) / 1450))
+      const t = motion.matches ? 1 : Math.min(1, Math.max(0, (now - spin.start) / rollDuration))
       const ease = 1 - (1 - t) ** 3
       pose.slerpQuaternions(spin.from, target, ease)
       pose.premultiply(turn.setFromAxisAngle(spin.axis, 4 * Math.PI * ease))
@@ -310,7 +312,11 @@ export async function mountDie(container, onResult) {
     }
     if (destroyed) return
     // Let an active roll report its result even if the die has just left the viewport.
-    if (visible) painter.draw(pose, lift, time)
+    if (visible) {
+      painter.draw(pose, lift, time)
+      if (motion.matches) fx?.reset()
+      else fx?.draw(now, rollDuration)
+    }
     if ((!motion.matches && !drag) || spin) requestFrame()
   }
 
@@ -321,6 +327,10 @@ export async function mountDie(container, onResult) {
       axis: direction.normalize(), from: pose.clone(), start: performance.now(),
       face: faces[Math.floor(Math.random() * faces.length)],
     }
+    if (visible && !motion.matches) {
+      fx ??= makeDieFx(container)
+      fx?.begin(spin)
+    }
     drag = null
     canvas.style.cursor = 'progress'
     requestFrame()
@@ -329,6 +339,7 @@ export async function mountDie(container, onResult) {
 
   listen(canvas, 'pointerdown', e => {
     if (spin || drag || e.button !== 0) return
+    fx?.reset()
     canvas.setPointerCapture(e.pointerId)
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, pose: pose.clone(), axis: new Vector3() }
     canvas.style.cursor = 'grabbing'
@@ -369,6 +380,7 @@ export async function mountDie(container, onResult) {
   })
   const viewObserver = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting
+    if (!visible) fx?.reset()
     updateEntrance()
     requestFrame()
   })
@@ -381,6 +393,7 @@ export async function mountDie(container, onResult) {
     roll,
     reset() {
       spin = drag = result = null
+      fx?.reset()
       canvas.setAttribute('aria-label', 'Tira il dado a venti facce')
       canvas.style.cursor = 'grab'
       updateEntrance()
@@ -393,6 +406,7 @@ export async function mountDie(container, onResult) {
       events.abort()
       sizeObserver.disconnect()
       viewObserver.disconnect()
+      fx?.destroy()
       painter.dispose()
       geometry.dispose()
       canvas.remove()

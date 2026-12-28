@@ -33,6 +33,17 @@ Per creare una copia autonoma apribile con un doppio clic usa `npm run build:sta
 - `src/die.js` costruisce il D20. Le texture sono generate in locale. Il dado accetta trascinamento, clic, Invio e barra spaziatrice. Senza WebGL il disegno usa Canvas 2D.
 - `public/art/` contiene le illustrazioni WebP. I [prompt delle illustrazioni](docs/illustrazioni.md) documentano la direzione artistica. Il simbolo vettoriale del sito si trova in `public/sigil.svg`.
 
+## Animazioni
+
+La pagina si scorre con i comandi nativi del browser. I collegamenti ai capitoli, la lettura da tastiera e i gesti sul telefono restano disponibili durante le transizioni.
+
+- `src/motion.js` e `src/motion.css` coordinano l’ingresso dei titoli, l’indicatore del menu, la profondità del libro, i riflessi sui ritratti e la risposta dei pulsanti al puntatore.
+- `src/dragon.js` calcola il getto di fuoco, il fumo e le scintille nella scena iniziale con WebGL 2. Avvicinare il puntatore al drago anticipa il prossimo soffio.
+- `src/dial.js` disegna anche il bordo luminoso del passaggio in taverna. In `src/tavern.js` le luci e il percorso sulla mappa seguono l’inquadratura.
+- `src/gallery.js` e `src/library.css` animano la galleria e i risultati visibili. Le scie del lancio finale in `src/die-fx.js` riprendono il colore del mondo scelto.
+
+Il sito rispetta la preferenza di movimento ridotto anche quando cambia a pagina aperta. Su dispositivi privi di WebGL rimangono disponibili i controlli, i racconti e il lancio del dado su Canvas 2D.
+
 ## Archivio video
 
 Al 28 dicembre 2026 il catalogo raccoglie tutti i 47 video pubblici della [playlist dei caricamenti di B20](https://www.youtube.com/playlist?list=UUq9k55wotX360jYIPsFn0LQ), suddivisi in 40 giocate, 6 gameplay e un film. Le 16 copertine si sfogliano con le frecce o con il tocco. Le raccolte si aprono in ordine cronologico. Da “Tutti i video” puoi filtrare per categoria, ordinare per data e cercare per avventura o episodio. Il lettore YouTube si carica solo quando si sceglie un video e offre anche il collegamento esterno.

@@ -69,7 +69,7 @@
   .flourish { width: 36px }
   .intro-line::after { content: ''; height: 1px; width: 36px; background: var(--gold) }
   h1 { font-size: min(13.45vw,8.35svh,80px); margin: 16px auto 0; line-height: .96 }
-  h1 span, h1 em { margin-inline: auto }
+  h1 > span, h1 em { margin-inline: auto }
   h1 em { padding: 0 .04em }
   .lead p { font-size: clamp(14px, 3.5vw, 16px); line-height: 1.6; margin: 17px auto 0; max-width: 36ch; text-wrap: balance }
   .lead p br { display: none }
@@ -135,7 +135,7 @@
 @media (max-height: 580px) and (orientation: landscape) {
   .lead { text-align: left; width: 65%; margin: 0 auto 0 6vw; padding: 0 }
   .lead h1 { font-size: min(8.7vw,66px); margin: 14px 0 0 }
-  .lead h1 span, .lead h1 em { margin-inline: 0; padding: 0 }
+  .lead h1 > span, .lead h1 em { margin-inline: 0; padding: 0 }
   .intro-line, .lead .actions { justify-content: flex-start }
   .intro-line::after { display:none }
   .lead p { max-width: 310px; margin: 14px 0; text-wrap: initial }

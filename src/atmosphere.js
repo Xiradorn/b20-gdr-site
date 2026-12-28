@@ -1,3 +1,5 @@
+import { breath, cinders } from './dragon.js'
+
 // The painting is static. A separate GPU pass adds turbulent mist and
 // projects sparks through a moving camera, so the sky stays sharp on mobile.
 const vaporVertex = `#version 300 es
@@ -25,28 +27,38 @@ float fbm(vec2 p){
   mat2 r = mat2(1.63,1.27,-1.27,1.63);
   return .54*noise(p) + .27*noise(r*p) + .14*noise(r*r*p) + .05*noise(r*r*r*p);
 }
+${breath}
 void main() {
   vec2 p = (uv - vec2(.68,.42))*vec2(aspect,1.);
   p *= 1. - .43*travel;
-  float t = time*.035;
+  float t = time*.078;
   vec2 field = p*vec2(4.,13.);
   float n = fbm(field*.86 + vec2(t,.1*t));
   float wisps = fbm(field + vec2(n-t*1.6,n*.8+t*.4));
   float bank = exp(-17.*pow(abs(p.y+.12-.14*(n-.5)),2.));
   float weight = smoothstep(.33,.85,wisps)*bank*(.145+.28*travel);
   color = vec4(mix(vec3(.32,.43,.46),vec3(.86,.76,.62),uv.x),weight);
+  if (pulse > 0.) {
+    vec4 flame = breathe(uv);
+    float base = weight*(1.-flame.a);
+    color.a = base + flame.a;
+    color.rgb = (color.rgb*base + flame.rgb*flame.a) / max(.001,color.a);
+  }
 }`
 
 const particleVertex = `#version 300 es
 precision highp float;
 uniform float time, travel, aspect, scale;
 uniform vec2 wind;
+uniform vec4 landscape;
+uniform float pulse;
 out float shine;
 out vec2 velocity;
 float hash(float n){ return fract(sin(n)*43758.54); }
 void main() {
   float i = float(gl_VertexID)+1.;
   float phase = hash(i*3.1);
+${cinders}
   float health = fract(time*(.035 + .038*hash(10.21*i)) + phase);
   float depth = mix(1.1,4.,hash(4.32*i));
   float z = depth - travel*.91 - health*.24;
@@ -95,7 +107,7 @@ function compile(gl, vertex, fragment) {
     throw Error(error)
   }
   const lookup = name => gl.getUniformLocation(program, name)
-  const vars = Object.fromEntries(['time','travel','aspect','wind','scale'].map(key => [key, lookup(key)]))
+  const vars = Object.fromEntries(['time','travel','aspect','wind','scale','landscape','pulse'].map(key => [key, lookup(key)]))
   return { program, ...vars }
 }
 
@@ -123,12 +135,14 @@ export function atmosphere(canvas) {
   new ResizeObserver(resize).observe(canvas)
   canvas.addEventListener('webglcontextlost', e => e.preventDefault())
   canvas.addEventListener('webglcontextrestored',setup)
-  return (time,travel,x,y) => {
+  return (time,travel,x,y,pulse,bounds) => {
     if (gl.isContextLost()) return
     gl.clear(gl.COLOR_BUFFER_BIT)
     for (const pass of [fog,sparks]) {
       gl.useProgram(pass.program)
       gl.uniform1f(pass.time,time)
+      gl.uniform1f(pass.pulse,pulse)
+      if (pulse > 0) gl.uniform4fv(pass.landscape,bounds)
       gl.uniform1f(pass.travel,travel)
       gl.uniform1f(pass.aspect,canvas.width/canvas.height)
       if (pass === fog) {
@@ -139,6 +153,7 @@ export function atmosphere(canvas) {
         gl.uniform2f(pass.wind,x,y)
         gl.uniform1f(pass.scale,factor)
         gl.drawArrays(gl.POINTS,0,count)
+        if (pulse > 0) gl.drawArrays(gl.POINTS,500,78)
       }
     }
   }

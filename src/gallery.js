@@ -53,23 +53,50 @@ function makeCover(story, open) {
   return card
 }
 
-function createArchive() {
+function createArchive(motion) {
   const library = by('#library')
   const rows = library.querySelector('.videos')
   const count = library.querySelector('.found')
   const input = library.querySelector('input')
   const tabs = [...library.querySelectorAll('[data-kind]')]
+  const kinds = library.querySelector('.kinds')
   const viewAll = library.querySelector('.view-all')
   const sort = library.querySelector('.sort')
-  let selection, kind, newest
+  let selection, kind, newest, previous = []
 
-  function display() {
+  function alignFilter() {
+    if (!library.open || selection) return
+    const active = tabs.find(tab => tab.dataset.kind === kind)
+    kinds.style.setProperty('--tab-x',active.offsetLeft + 'px')
+    kinds.style.setProperty('--tab-w',active.offsetWidth + 'px')
+  }
+  new ResizeObserver(alignFilter).observe(kinds)
+
+  // Reveal only the first screen of results. Leave rows reached by scrolling
+  // immediately readable and never replay the entrance on each keystroke.
+  function revealRows(typing) {
+    if (motion.matches) return
+    const limit = rows.clientHeight
+    const visible = []
+    for (const row of rows.children) {
+      if (row.offsetTop >= limit) break
+      visible.push(row)
+    }
+    visible.forEach((row,i) => {
+      row.style.setProperty('--wait',typing ? '0ms' : Math.min(i,8)*32 + 'ms')
+      row.classList.add(typing ? 'refined' : 'revealed')
+    })
+  }
+
+  function display(typing = false) {
     const words = normalize(input.value).split(' ')
     const matches = videos.filter(episode => {
       if (selection) return selection === episode.story
       return (kind === 'all' || episode.story.type === kind) && words.every(word => episode.keywords.includes(word))
     })
     matches.sort((a,b) => (newest ? -1 : 1)*a.date.localeCompare(b.date))
+    if (typing && matches.length === previous.length && matches.every((item,i) => item === previous[i])) return
+    previous = matches
     count.textContent = matches.length + ' video'
     tabs.forEach(tab => tab.setAttribute('aria-pressed', tab.dataset.kind === kind))
     sort.textContent = newest ? 'Più recenti ↓' : 'Più vecchi ↑'
@@ -100,6 +127,9 @@ function createArchive() {
       rows.append(reset)
     }
     rows.scrollTop = 0
+    if (!library.open) library.showModal()
+    alignFilter()
+    revealRows(typing)
   }
 
   function open(story = null) {
@@ -113,10 +143,10 @@ function createArchive() {
     by('#library-title').textContent = story?.title ?? 'Tutti i video'
     library.querySelector('.eyebrow').textContent = story?.tag ?? 'Archivio B20'
     display()
-    if (!library.open) library.showModal()
   }
-  input.addEventListener('input', display)
+  input.addEventListener('input', () => display(true))
   tabs.forEach(tab => tab.addEventListener('click', () => {
+    if (kind === tab.dataset.kind) return
     kind = tab.dataset.kind
     display()
   }))
@@ -130,23 +160,41 @@ function createArchive() {
 // Native horizontal scrolling provides touch inertia and keyboard focus.
 // Arrow controls advance by one visible group, preserving the last full row.
 export function mountGallery(motion) {
-  const open = createArchive()
+  const open = createArchive(motion)
   const track = by('.covers')
   const cards = series.map(story => makeCover(story,open))
   track.replaceChildren(...cards)
   const meter = by('.shelf-line i')
   const label = by('.shelf-count')
   let first = 0, visible = 0, step = 0
+  let onstage = false
 
   function measure() {
-    step = cards[1].offsetLeft - cards[0].offsetLeft
-    visible = Math.max(1, Math.round(track.clientWidth/step))
-    first = Math.max(0, Math.min(cards.length-visible, Math.round(track.scrollLeft/step)))
+    visible = Number(getComputedStyle(track).getPropertyValue('--tiles'))
+    // Measure the whole rail to preserve fractional card widths at either end.
+    step = (track.scrollWidth - track.clientWidth) / (cards.length - visible)
+    meter.style.width = 100*visible/cards.length + '%'
+    position()
+  }
+
+  function position() {
+    if (!step) return
+    const progress = Math.max(0, Math.min(cards.length-visible, track.scrollLeft/step))
+    first = Math.round(progress)
     const range = visible === 1 ? first+1 : (first+1) + ' – ' + (first+visible)
     const value = range + ' / ' + cards.length
     if (label.textContent !== value) label.textContent = value
-    meter.style.width = 100*visible/cards.length + '%'
-    meter.style.left = 100*first/cards.length + '%'
+    meter.style.transform = 'translateX(' + 100*progress/visible + '%)'
+
+    // Slide the painting under its frame near either edge. The snap targets
+    // and pointer tilt remain independent of the depth of the painted layer.
+    if (!onstage || motion.matches) return
+    for (let i=Math.floor(progress); i<Math.ceil(progress)+visible; i++) {
+      const offset = i-progress
+      const edge = Math.min(0,offset) + Math.max(0,offset-visible+1)
+      cards[i].style.setProperty('--edge-pan',-edge*11 + '%')
+      cards[i].style.setProperty('--edge-zoom',1+Math.abs(edge)*.24)
+    }
   }
 
   function page(direction) {
@@ -159,14 +207,26 @@ export function mountGallery(motion) {
 
   by('.previous').addEventListener('click', () => page(-1))
   by('.next').addEventListener('click', () => page(1))
-  track.addEventListener('scroll', measure, { passive: true })
+  track.addEventListener('scroll', position, { passive: true })
+  motion.addEventListener('change', () => {
+    if (motion.matches) {
+      cards.forEach(card => card.classList.remove('onstage'))
+      track.scrollTo({ left: first*step, behavior: 'instant' })
+    }
+    position()
+  })
   new ResizeObserver(measure).observe(track)
   measure()
-  const watcher = new IntersectionObserver(entries => {
-    for (const entry of entries) entry.target.classList.toggle('onstage', entry.isIntersecting)
-  }, { threshold: .12 })
-  cards.forEach((card,i) => {
-    card.style.setProperty('--delay',(i%3)*55+'ms')
-    watcher.observe(card)
+  // Deal the visible set once on vertical entry. Swipes are driven exclusively
+  // by scroll position, so reversing mid-gesture never restarts a fade.
+  const watcher = new IntersectionObserver(([entry]) => {
+    onstage = entry.isIntersecting
+    position()
+    cards.forEach((card,i) => {
+      const entering = onstage && !motion.matches && i >= first && i < first+visible
+      if (entering) card.style.setProperty('--delay',(i-first)*75+'ms')
+      card.classList.toggle('onstage',entering)
+    })
   })
+  watcher.observe(track)
 }

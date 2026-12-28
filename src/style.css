@@ -128,7 +128,7 @@ nav a[aria-current]::after { opacity: 1 }
   z-index: -4;
   translate: 0 -50%;
   transform-origin: 71% 53%;
-  scale: 1.01;
+  scale: 1.02;
   will-change: transform;
 }
 .painting { width: 100%; height: auto }
@@ -151,7 +151,7 @@ nav a[aria-current]::after { opacity: 1 }
 .flourish::after { right: 0; box-shadow: 0 0 0 2px #0e1517 }
 h1, h2, h3, .story-title { font-family: var(--serif); font-weight: 600 }
 h1 { margin: clamp(20px,3.2vh,36px) 0 0 -.038em; font-size: min(7.5vw, 12.5vh, 160px); line-height: .96; letter-spacing: -.045em }
-h1 span, h1 em { display: block; width: max-content }
+h1 > span, h1 em { display: block; width: max-content }
 em { color: var(--gold); font-weight: 600; letter-spacing: -.045em }
 h1 em { margin-left: -.014em; padding-right: .08em; line-height: 1.08; color: #e6bf77; background: linear-gradient(160deg, #f8e1ae, #deb773 58%,#edcb90); background-clip: text; -webkit-text-fill-color: transparent }
 .lead p, .chapter-copy p { margin: clamp(20px, 3vh, 32px) 0 0; color: #d3d5d3; font-size: clamp(16px,1.16vw,22px); line-height: 1.8; letter-spacing: .01em }
@@ -179,14 +179,4 @@ h1 em { margin-left: -.014em; padding-right: .08em; line-height: 1.08; color: #e
 @keyframes drift { 0%,100% { transform: translateY(-3px); opacity: .72 } 50% { transform: translateY(3px); opacity: 1 } }
 @keyframes glint { 0%,68%,88%,100% { opacity: 0; width: 0 } 77% { opacity: .88; width: 6% } }
 @keyframes emerge { from { opacity: 0; transform: translate3d(0,20px,0); filter: blur(4px) } to { opacity: 1; transform: none; filter: none } }
-@media (prefers-reduced-motion:no-preference) {
-  .lead > *, h1 > *, .footline > :not(.scroll-hint) { animation: emerge .9s var(--ease) backwards }
-  .lead h1 { animation: none }
-  h1 span { animation-delay: .08s }
-  h1 em { animation-delay: .18s }
-  .lead p { animation-delay: .24s }
-  .lead .actions { animation-delay: .34s }
-  .footline .counter, .footline .socials { animation-delay: .45s }
-}
-
 .dial { position: absolute; z-index: -1; height: auto; left: 50%; color: #ffda91; pointer-events: none; filter: drop-shadow(0 0 8px #e99e4580) }
