@@ -350,7 +350,9 @@ export async function mountDie(container, onResult, motion) {
 
   function render(now) {
     frame = 0
-    if ((!visible && !spin) || document.hidden || destroyed) return
+    if ((!visible && !spin) || document.hidden || destroyed || document.querySelector('dialog[open]')) return
+    // The canvas may intersect the gallery before the traveller hands off.
+    if (!spin && !drag && container.classList.contains('in-flight') && document.activeElement !== canvas) return
     const time = motion.matches ? 0 : now / 1000
     let lift = .025 * Math.sin(time * 1.5)
     if (!drag) {
@@ -452,9 +454,14 @@ export async function mountDie(container, onResult, motion) {
   })
   sizeObserver.observe(container)
   viewObserver.observe(container)
+  const arrivalObserver = new MutationObserver(requestFrame)
+  arrivalObserver.observe(container, { attributeFilter: ['class'] })
+  listen(canvas, 'focus', requestFrame)
   listen(window, 'scroll', markEntrance)
   listen(window, 'resize', markEntrance)
   listen(document, 'visibilitychange', requestFrame)
+  // Dialog close doesn't bubble. Each close retries, including nested players.
+  document.addEventListener('close', requestFrame, { capture: true, signal: events.signal })
   listen(motion, 'change', () => {
     entrance = velocity = last = 0
     markEntrance()
@@ -480,6 +487,7 @@ export async function mountDie(container, onResult, motion) {
       events.abort()
       sizeObserver.disconnect()
       viewObserver.disconnect()
+      arrivalObserver.disconnect()
       fx?.destroy()
       painter.dispose()
       geometry.dispose()

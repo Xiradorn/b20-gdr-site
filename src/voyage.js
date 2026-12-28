@@ -77,8 +77,8 @@ export function mountVoyage(motion) {
   const gold = '#ffbd62'
   let gem = gold, pigment, book, draw, tail, loading
   let frame = 0, last = 0, dirty = true, portal = 0, scroll, follow, seal = 0
-  let w,h,view,mobile,roomY,worldY,copyBottom,copyLeft,bookY,bookX,bookSize,dieY,dieX,dieSize
-  let scale,left,top,rendered,flip = 0
+  let w,h,view,mobile,roomY,roomHeight,worldY,copyBottom,copyLeft,bookY,bookX,bookSize,dieY,dieX,dieSize
+  let scale,left,top,rendered,previous,flip = 0
   const screenY = node => node.getBoundingClientRect().top + scrollY
   function measure() {
     dirty = false
@@ -87,6 +87,8 @@ export function mountVoyage(motion) {
     view = Math.min(h,find('.hero-stage').offsetHeight)
     mobile = w <= 760
     roomY = screenY(room)
+    // The roll ends with the painting, even when more chapters follow it.
+    roomHeight = room.offsetHeight
     worldY = screenY(worlds)
     const text = room.querySelector('.chapter-copy')
     copyBottom = roomY+text.offsetTop+text.offsetHeight
@@ -128,7 +130,7 @@ export function mountVoyage(motion) {
     const roomImage = image.getBoundingClientRect()
     const zoom = roomImage.width/image.clientWidth
     const descent = ease(.65,.92,t)
-    const roll = ease(.89,1,t) + ease(0,.22,(scroll-roomY)/(worldY-roomY))
+    const roll = ease(.89,1,t) + ease(0,.22,(scroll-roomY)/roomHeight)
     const dieScale = zoom*scale
     const token = Math.max(39, Math.min(102,dieScale*104))
     const fall = Math.sin(Math.PI*descent)
@@ -145,7 +147,7 @@ export function mountVoyage(motion) {
   }
 
   function flight() {
-    const exit = (scroll-roomY)/(worldY-roomY)
+    const exit = (scroll-roomY)/roomHeight
     const lift = ease(mobile ? .02 : .16, mobile ? .21 : .84, exit)
     const sky = ease(.15,-.26,(worldY-scroll)/h)
     // Stay in the outside margin at text height. Arc briefly into the
@@ -159,11 +161,18 @@ export function mountVoyage(motion) {
     if (portal < 1 || lift < 1) {
       const table = throughPortal()
       const p = move(table,margin,lift)
-      // Pass beneath the text even when the tavern is taller than the viewport.
+      // In landscape the table can be below the fold. Hold at the near
+      // edge until there is room to pass under the last line of text.
+      const edge = h-p.size*.62
       if (!mobile) {
         const clearance = copyBottom-scroll+p.size*.77
         p.y = lerp(p.y,Math.max(p.y,clearance),ease(.16,.27,exit))
+        if (exit > 0) {
+          const cross = ease(0,h*.64,edge-clearance)
+          p.x = Math.min(p.x,lerp(copyLeft-p.size*.64,margin.x,cross))
+        }
       }
+      p.y = Math.min(p.y,edge)
       return p
     }
     const crest = Math.sin(sky*Math.PI)
@@ -213,6 +222,7 @@ export function mountVoyage(motion) {
   }
   function resize() {
     dirty = true
+    previous = undefined
     request()
   }
   function render(now) {
@@ -225,6 +235,7 @@ export function mountVoyage(motion) {
     const destination = Math.max(roomY,scrollY)
     if (scroll === undefined || Math.abs(destination-scroll)>h*1.1) {
       follow = scroll = destination
+      previous = undefined
     } else {
       const weight = 1-Math.exp(-dt/64)
       follow += (destination-follow)*weight
@@ -239,6 +250,7 @@ export function mountVoyage(motion) {
     const relative = (dieY-scroll)/h
     const p = portal && relative>=.68 ? flight() : null
     die.classList.toggle('arriving',relative>.37)
+    die.classList.toggle('in-flight',relative>=.82)
     if (relative>.37 && (relative<1.1 || die.style.getPropertyValue('--join') !== '0')) {
       die.style.setProperty('--landing',.13+.87*ease(.82,.37,relative))
       die.style.setProperty('--join',ease(.82,.68,relative))
@@ -249,10 +261,23 @@ export function mountVoyage(motion) {
     if (star) light.style.opacity = star
     layer.hidden = !p || p.alpha < .005
     if (layer.hidden) {
-      rendered = undefined
+      previous = rendered = undefined
       flip = 0
       return
     }
+    // On a short screen one wheel step can span an entire arc. Limit
+    // the speed in screen space, allowing fast flicks to catch up quickly.
+    if (previous) {
+      const dx = p.x-previous.x, dy = p.y-previous.y
+      const distance = Math.hypot(dx,dy)
+      const stride = Math.max(dt*2,distance*(1-Math.exp(-dt/52)))
+      if (distance > stride) {
+        p.x = previous.x + dx*stride/distance
+        p.y = previous.y + dy*stride/distance
+        request()
+      }
+    }
+    previous = p
     if (flip) {
       p.angle -= turn*ease(0,1,flip)
       flip = Math.max(0,flip-dt/850)
@@ -291,7 +316,7 @@ export function mountVoyage(motion) {
       draw = module.makeTraveller(layer.querySelector('.traveller'))
       tail = makeTail(layer.querySelector('.comet'))
       const observer = new ResizeObserver(resize)
-      for (const element of [document.body, image, worlds, book, die]) observer.observe(element)
+      for (const element of [document.body, room, image, worlds, book, die]) observer.observe(element)
       new MutationObserver(request).observe(book,{attributes:true,attributeFilter:['class']})
       addEventListener('resize',resize)
       addEventListener('scroll',request,{passive:true})
@@ -307,7 +332,7 @@ export function mountVoyage(motion) {
   if (!motion.matches) defer()
   motion.addEventListener('change',() => {
     layer.hidden = light.hidden = true
-    die.classList.remove('arriving')
+    die.classList.remove('arriving','in-flight')
     scroll = undefined
     if (!motion.matches) {
       if (draw) resize()

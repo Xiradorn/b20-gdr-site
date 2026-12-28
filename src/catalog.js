@@ -180,14 +180,4 @@ export const series = [
       { id: 'ErzK-EhftEw', title: 'Live, Love & Zombies', date: '2026-03-03', duration: '3:08:38' },
     ],
   },
-  {
-    slug: 'rotta',
-    title: 'Rotta verso l’Assurdo!',
-    type: 'gameplay',
-    tag: 'Game & Chill · Retrogaming',
-    intro: 'Salpiamo per Monkey Island. Tra pirati ed enigmi, ci scappa qualche anticipazione su B20.',
-    episodes: [
-      { id: '5ObOwvuTau4', title: 'The Curse of Monkey Island · Parte 1', date: '2026-02-24', duration: '3:07:57' },
-    ],
-  },
 ]

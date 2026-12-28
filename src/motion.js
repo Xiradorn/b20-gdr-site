@@ -54,36 +54,38 @@ function navigation(links) {
 // returns the surface to rest as soon as the pointer leaves.
 function surfaces(motion) {
   const keys = ['--x','--y','--light-x','--light-y','--pull-x','--pull-y']
-  const interactive = document.querySelectorAll('.button, .play-link, .turns button, .cover, .worlds button')
-  for (const node of interactive) {
-    const card = node.matches('.cover, .worlds button')
-    function reset() {
-      for (const key of keys) node.style.removeProperty(key)
-    }
-    node.addEventListener('pointermove', e => {
-      if (motion.matches || e.pointerType !== 'mouse') return
-      const rect = node.getBoundingClientRect()
-      const x = (e.clientX-rect.left)/rect.width
-      const y = (e.clientY-rect.top)/rect.height
-      if (card) {
-        node.style.setProperty('--x',(0.5-y)*10+'deg')
-        node.style.setProperty('--y',(x-0.5)*14+'deg')
-        node.style.setProperty('--light-x',x*100+'%')
-        node.style.setProperty('--light-y',y*100+'%')
-      } else {
-        node.style.setProperty('--pull-x',(x-.5)*9+'px')
-        node.style.setProperty('--pull-y',(y-.5)*6+'px')
-      }
-    })
-    node.addEventListener('pointerleave',reset)
-    node.addEventListener('pointercancel',reset)
-    node.addEventListener('blur',reset)
+  const targets = '.button, .play-link, .turns button, .cover, .worlds button'
+  let current
+  function reset() {
+    if (!current) return
+    for (const key of keys) current.style.removeProperty(key)
+    current = null
   }
-  motion.addEventListener('change', () => {
-    if (motion.matches) for (const node of interactive) {
-      for (const key of keys) node.style.removeProperty(key)
+  document.addEventListener('pointermove', e => {
+    const node = e.target.closest(targets)
+    if (current !== node) reset()
+    if (!node) return
+    current = node
+    const card = node.matches('.cover, .worlds button')
+    if (motion.matches || e.pointerType !== 'mouse') return
+    const rect = node.getBoundingClientRect()
+    const x = (e.clientX-rect.left)/rect.width
+    const y = (e.clientY-rect.top)/rect.height
+    if (card) {
+      node.style.setProperty('--x',(0.5-y)*10+'deg')
+      node.style.setProperty('--y',(x-0.5)*14+'deg')
+      node.style.setProperty('--light-x',x*100+'%')
+      node.style.setProperty('--light-y',y*100+'%')
+    } else {
+      node.style.setProperty('--pull-x',(x-.5)*9+'px')
+      node.style.setProperty('--pull-y',(y-.5)*6+'px')
     }
   })
+  document.addEventListener('pointerout', e => {
+    if (current && !current.contains(e.relatedTarget)) reset()
+  })
+  document.addEventListener('pointercancel', reset)
+  motion.addEventListener('change', reset)
 }
 
 export function mountMotion(motion, links) {

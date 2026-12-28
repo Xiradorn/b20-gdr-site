@@ -22,7 +22,7 @@ npm run preview
 
 Per la pubblicazione su un hosting statico copia il contenuto di `dist/`. I percorsi relativi consentono di servire il sito anche da una sottocartella. La pubblicazione del codice su GitHub e la messa online del sito sono operazioni separate.
 
-Per creare una copia autonoma apribile con un doppio clic usa `npm run build:standalone`. Il file `preview/B20.html` incorpora font, immagini e JavaScript. In questa versione locale i video si aprono sul canale YouTube. Servono Internet e l’accesso ai servizi esterni per guardare i video e seguire i link social.
+Per creare una copia autonoma apribile con un doppio clic usa `npm run build:standalone`. Il file `preview/B20.html` incorpora font, immagini e JavaScript. Con il doppio clic la modale mostra la locandina e il collegamento al video su YouTube. Per usare il player incorporato apri il sito via HTTP con `npm run preview`. Così il browser può inviare il [referente richiesto da YouTube](https://developers.google.com/youtube/iframe_api_reference#onError). Servono Internet e l’accesso ai servizi esterni per guardare i video e seguire i link social.
 
 ## Contenuti
 
@@ -60,11 +60,20 @@ Il mondo scelto cambia i colori del menu, la luce del dado e la storia finale. A
 
 ![Il grimorio aperto su Cyberpunk RED](docs/grimorio.jpg)
 
-## Archivio video
+## La taverna e la galleria cinematografica
 
-Al 28 dicembre 2026 il catalogo raccoglie tutti i 47 video pubblici della [playlist dei caricamenti di B20](https://www.youtube.com/playlist?list=UUq9k55wotX360jYIPsFn0LQ), suddivisi in 40 giocate, 6 gameplay e un film. Puoi sfogliare le 16 copertine con le frecce, il tocco o il trackpad. Se trascini le copertine con il mouse, al rilascio rallentano e si allineano alla più vicina. Le raccolte si aprono in ordine cronologico. Da “Tutti i video” puoi filtrare per categoria, ordinare per data e cercare per avventura o episodio. Il lettore YouTube si carica solo quando si sceglie un video e offre anche il collegamento esterno.
+Nella [taverna](docs/taverna.md) i ritratti di Xiradorn e BohemyCake aprono due schede. Puoi scegliere un’avventura, vedere il film, consultare la bacheca, salvare il calendario Twitch e raggiungere la compagnia su Telegram.
 
-Il catalogo è statico e si aggiorna manualmente. Per aggiungere una nuova sessione, inserisci in `src/catalog.js` un elemento in `episodes` con ID YouTube, titolo, data in formato `YYYY-MM-DD` e durata. Per una nuova serie aggiungi una voce con uno `slug` univoco e un tipo tra `gdr`, `gameplay` e `film`. Associa la copertina in `src/library.css`. Se usi un trittico, indica pannello e ritaglio anche in `src/gallery.js`. Aggiorna i conteggi attesi in `tests/site.test.js`, ricompila e pubblica la nuova build.
+![La taverna con i ritratti e la bacheca di B20](docs/taverna.jpg)
+
+La selezione di partenza comprende 40 giocate, cinque gameplay e un film, per un totale di 46 video distribuiti su 15 copertine. Le raccolte si sfogliano trascinando, con le frecce o con il tocco. Ogni campagna ha un prologo illustrato e l’elenco cronologico degli episodi. In “Tutti i video” si può filtrare per mondo e categoria, ordinare per data e cercare per avventura o episodio.
+
+![Furto al Museo con la cronologia degli episodi](docs/campagna.jpg)
+
+- La [sincronizzazione YouTube](docs/youtube.md) controlla i caricamenti ogni ora tramite GitHub Actions. Il sito legge gli aggiornamenti all’apertura. Se GitHub non risponde, usa il catalogo incorporato. Il retrogaming è escluso anche dalle importazioni successive.
+- `src/gallery.js` gestisce le copertine e le schede. Sul desktop, “Anteprime YouTube” abilita le anteprime al passaggio del mouse. Sono disattivate con il movimento ridotto, nei browser che segnalano risparmio dati e nel file locale.
+- `src/cinema.js` e `src/cinema.css` gestiscono la modale del film e delle giocate. Il player si carica quando il visitatore sceglie un video o attiva e usa le anteprime. La ripresa sfrutta la [YouTube IFrame API](https://developers.google.com/youtube/iframe_api_reference). I punti di visione degli ultimi 100 video restano nel browser, nella chiave `b20:visione:v1`. Se la memoria locale è disabilitata rimangono disponibili fino alla chiusura della pagina.
+- Per personalizzare una copertina, aggiorna la scheda in `src/catalog.js` e l’illustrazione in `src/library.css`. Se usi un trittico, indica pannello e ritaglio anche in `src/gallery.js`.
 
 ## Verifiche
 
@@ -73,7 +82,7 @@ npx playwright install chromium
 npm test
 ```
 
-I test compilano la versione pubblicabile e la caricano in Chromium senza richieste a servizi esterni. Verificano la continuità del movimento del portale nei due sensi, il tragitto del D20, il trascinamento di mondi e copertine, la selezione al cambio di orientamento, i gesti sullo schermo tattile, i segnalibri del grimorio, il menu mobile e da tastiera, l’archivio, i filtri, la chiusura del lettore, i collegamenti ai giochi, il movimento ridotto, le sei storie e il risultato del dado con WebGL e Canvas 2D. Il lettore remoto è simulato. Per usare un eseguibile Chromium già disponibile puoi indicarne il percorso nella variabile `CHROMIUM_PATH`.
+I test compilano la versione pubblicabile e la caricano in Chromium senza richieste a servizi esterni. Verificano la continuità del movimento del portale nei due sensi, il tragitto del D20, il trascinamento di mondi e copertine, la selezione al cambio di orientamento, i gesti sullo schermo tattile, i segnalibri del grimorio, il menu mobile e da tastiera, l’archivio, i filtri, la chiusura del lettore, i collegamenti ai giochi, il movimento ridotto, le sei storie, i ritratti della taverna, la ripresa degli episodi, l’importazione di nuove campagne, l’esclusione del retrogaming e il risultato del dado con WebGL e Canvas 2D. Il lettore remoto è simulato. Per usare un eseguibile Chromium già disponibile puoi indicarne il percorso nella variabile `CHROMIUM_PATH`.
 
 ## Risorse di terze parti
 

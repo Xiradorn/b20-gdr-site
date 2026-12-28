@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="/src/voyage.css">
   <link rel="stylesheet" href="/src/library.css">
   <link rel="stylesheet" href="/src/motion.css">
+  <link rel="stylesheet" href="/src/cinema.css">
   <script type="module" src="/src/main.js"></script>
 </head>
 <body>
@@ -66,7 +67,7 @@
               <a class="button gold" href="https://www.twitch.tv/b20gdr" target="_blank" rel="noopener noreferrer">
                 <svg aria-hidden="true"><use href="#twitch"/></svg>Guarda su Twitch
               </a>
-              <a class="play-link" href="https://www.youtube.com/watch?v=QhzJJRPX9mc" target="_blank" rel="noopener noreferrer" data-video="QhzJJRPX9mc" data-title="Le origini del male" data-type="Il film di B20 · Stagione I">
+              <a class="play-link" href="https://www.youtube.com/watch?v=QhzJJRPX9mc" target="_blank" rel="noopener noreferrer" aria-haspopup="dialog" data-video="QhzJJRPX9mc" data-title="Le origini del male" data-type="Il film di B20 · Stagione I">
                 <span class="play-orb"><svg aria-hidden="true"><use href="#play"/></svg></span>Il film di B20
               </a>
             </div>
@@ -105,13 +106,15 @@
               <p>Dalle corti di Vampire ai vicoli di Night City, ogni gioco cambia il modo di raccontare una storia. Vuoi giocare con noi in diretta? Entra nel gruppo Telegram di B20.</p>
               <div class="actions">
                 <a class="text-link" href="https://telegram.me/+_pBK8nBBIWlhOGRk" target="_blank" rel="noopener noreferrer">Entra su Telegram <svg aria-hidden="true"><use href="#arrow"/></svg></a>
-                <a class="text-link" href="https://www.youtube.com/watch?v=5ObOwvuTau4" data-video="5ObOwvuTau4" data-title="Rotta verso l’Assurdo!" data-type="Retrogaming" target="_blank" rel="noopener noreferrer">Retrogaming <svg aria-hidden="true"><use href="#play"/></svg></a>
+                <a class="text-link" href="#taverna">Conosci il gruppo <svg aria-hidden="true"><use href="#arrow"/></svg></a>
               </div>
             </div>
           </div>
         </div>
       </section>
     </div>
+
+    <section id="taverna" class="chapter common-room" aria-label="La taverna di B20"></section>
 
     <section id="strumenti" class="chapter tools" aria-label="I sei mondi e gli strumenti di B20">
       <div class="panorama" id="giochi" role="region" aria-label="I sei mondi di B20" aria-roledescription="carosello">
@@ -154,9 +157,12 @@
           <div class="eyebrow"><i class="flourish"></i>04 &nbsp; / &nbsp; Le giocate</div>
           <h2 id="stories">Scegli <em>l’avventura.</em></h2>
         </div>
-        <button class="button outline browse" aria-haspopup="dialog" type="button">
-          <svg aria-hidden="true"><use href="#grid"/></svg> Tutti i video <span class="total"></span>
-        </button>
+        <div class="archive-actions">
+          <button type="button" class="previews" aria-pressed="false" hidden>Anteprime YouTube</button>
+          <button class="button outline browse" aria-haspopup="dialog" type="button">
+            <svg aria-hidden="true"><use href="#grid"/></svg> Tutti i video <span class="total"></span>
+          </button>
+        </div>
       </div>
       <div class="bookshelf" role="region" aria-label="Avventure e gameplay" aria-roledescription="carosello">
         <div class="covers" tabindex="0" aria-label="Copertine"></div>
@@ -170,6 +176,16 @@
           </div>
         </div>
       </div>
+      <div class="continue" hidden></div>
+      <article id="film" class="feature" aria-labelledby="feature-title">
+        <div class="feature-art" aria-hidden="true"></div>
+        <div class="feature-copy">
+          <div class="eyebrow"><i class="flourish"></i>Il film di B20 &nbsp; / &nbsp; 19 min</div>
+          <h3 id="feature-title">Le origini <em>del male.</em></h3>
+          <p>Prima che gli eroi si incontrassero, qualcuno aveva già mosso la prima pedina.</p>
+          <a class="button gold" href="https://www.youtube.com/watch?v=QhzJJRPX9mc" target="_blank" rel="noopener noreferrer" aria-haspopup="dialog" data-video="QhzJJRPX9mc" data-title="Le origini del male" data-type="Il film di B20 · Stagione I"><svg aria-hidden="true"><use href="#play"/></svg>Guarda il film</a>
+        </div>
+      </article>
       <noscript><a class="text-link" href="https://www.youtube.com/@b20-gdr/videos">Tutti i video su YouTube</a></noscript>
     </section>
 
@@ -212,6 +228,7 @@
       </div>
       <button class="close" type="button" aria-label="Chiudi archivio" autofocus>×</button>
     </div>
+    <div class="campaign" hidden></div>
     <div class="filters">
       <label class="search">
         <svg aria-hidden="true"><use href="#lens"/></svg>
@@ -222,9 +239,11 @@
         <button type="button" data-kind="gdr">Giocate</button>
         <button type="button" data-kind="gameplay">Gameplay</button>
         <button type="button" data-kind="film">Film</button>
+        <button type="button" data-kind="other" hidden>Altro</button>
       </div>
     </div>
     <div class="library-info">
+      <select class="setting" aria-label="Gioco o ambientazione"></select>
       <span class="found" role="status"></span>
       <button type="button" class="view-all">Tutti i video <svg aria-hidden="true"><use href="#grid"/></svg></button>
       <button type="button" class="sort"></button>
@@ -239,10 +258,11 @@
         <span class="eyebrow"></span>
         <h3 id="film-title"></h3>
       </div>
-      <button class="close" type="button" aria-label="Chiudi video">×</button>
+      <button type="button" class="restart" hidden>Dall’inizio</button>
+      <a class="external" target="_blank" rel="noopener noreferrer" aria-label="Apri su YouTube">YouTube <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+      <button class="close" type="button" aria-label="Chiudi video" autofocus>×</button>
     </div>
     <div class="screen"></div>
-    <a class="text-link" target="_blank" rel="noopener noreferrer">Apri su YouTube <svg aria-hidden="true"><use href="#arrow"/></svg></a>
   </dialog>
 </body>
 </html>

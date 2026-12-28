@@ -1,0 +1,243 @@
+.common-room {
+  background:
+    radial-gradient(ellipse at 32% 40%, #4b331845, transparent 53%),
+    radial-gradient(ellipse at 66% 40%, #1831337a, transparent 60%);
+}
+.inn-company, .inn-board { max-width: 1540px; margin-inline: auto; display: grid }
+.inn-company {
+  grid-template-columns: 1.08fr 1fr;
+  grid-template-areas: 'portraits intro' 'portraits profile';
+  column-gap: clamp(36px,6vw,120px);
+  row-gap: 30px;
+}
+.inn-intro { grid-area: intro; align-self: end }
+.common-room h2 { font-size: clamp(46px,4.55vw,88px); text-wrap: balance; margin-top: 21px }
+.inn-gallery {
+  grid-area: portraits;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  align-self: center;
+  gap: clamp(16px,2vw,40px);
+  position: relative;
+}
+.inn-gallery::before {
+  content: '';
+  position: absolute;
+  inset: -18% -13%;
+  background: url('/art/locanda.webp') center / cover;
+  mask-image: radial-gradient(closest-side, black 62%, transparent);
+  z-index: -1;
+  opacity: .23;
+}
+.inn-portrait {
+  --arch: 50% 50% 0 0 / 31% 31% 0 0;
+  position: relative;
+  aspect-ratio: .635;
+  border: 1px solid var(--line);
+  border-radius: var(--arch);
+  background: #10191a;
+  box-shadow: 0 14px 28px #0407078c;
+  color: #d7d2c2;
+  transition: color .45s, border-color .45s;
+}
+.inn-frame-art, .inn-likeness, .inn-portrait::after, .inn-likeness::after {
+  position: absolute;
+  inset: 0;
+}
+.inn-frame-art { overflow: hidden; border-radius: var(--arch) }
+.inn-likeness { background: center 27% / cover no-repeat }
+.inn-ready .xiradorn { background-image: url('/art/xiradorn.webp') }
+.inn-ready .bohemycake { background-image: url('/art/bohemycake.webp') }
+.inn-likeness::after { content: ''; background: #021014; opacity: .36; transition: opacity .65s }
+.inn-portrait::after {
+  content: '';
+  inset: clamp(4px,.54vw,10px);
+  border: 1px solid #f6da9c52;
+  border-radius: var(--arch);
+}
+.inn-name {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 40% 0 13%;
+  background: linear-gradient(transparent, #050909c2 50%, #050909);
+  font: 700 clamp(14px,1.26vw,25px)/1.2 Cinzel, Georgia, serif;
+  letter-spacing: .035em;
+}
+.inn-seal {
+  position: absolute;
+  inset: 0 auto auto 50%;
+  translate: -50% -50%;
+  color: var(--gold);
+  font-size: clamp(12px,1.24vw,22px);
+  opacity: 0;
+  transition: opacity .45s;
+  z-index: 1;
+}
+.inn-seal svg { display: block; position: relative }
+.inn-seal::before {
+  content: '';
+  position: absolute;
+  inset: 6%;
+  rotate: 45deg;
+  border: 1px solid currentColor;
+  background: #171d19;
+  box-shadow: 0 0 22px #ffc9679c;
+}
+.inn-portrait:is([aria-pressed=true],:focus-visible) { color: var(--gold); border-color: var(--gold) }
+.inn-portrait[aria-pressed=true] .inn-seal { opacity: 1 }
+.inn-portrait:is([aria-pressed=true],:focus-visible) .inn-likeness::after { opacity: 0 }
+
+/* The longer profile always reserves its space, even with text zoom. */
+#inn-profile { grid-area: profile; display: grid }
+.inn-bio { grid-area: 1 / 1; align-self: start }
+.inn-bio[aria-hidden=true] { visibility: hidden }
+.inn-bio h3 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 0;
+  color: var(--gold);
+  font-size: clamp(29px,2.4vw,48px);
+}
+.inn-bio h3 span {
+  color: #cdd1ce;
+  font: 700 clamp(10px,.72vw,13px)/1.4 Manrope, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .12em;
+}
+.inn-bio p {
+  margin-top: 13px;
+  font-size: clamp(15px,1.08vw,20px);
+  color: #cdd1ce;
+  line-height: 1.72;
+  max-width: 52ch;
+  text-wrap: pretty;
+}
+.inn-bio blockquote {
+  margin: 24px 0 15px;
+  padding-left: 18px;
+  border-left: 1px solid #dcb37185;
+  font: italic 600 clamp(23px,1.92vw,38px)/1.12 var(--serif);
+  text-wrap: balance;
+}
+.inn-bio cite {
+  display: block;
+  margin-top: 9px;
+  font: 700 clamp(10px,.72vw,13px)/1.4 Manrope, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .16em;
+  color: var(--gold);
+}
+.inn-stories { display: flex; flex-wrap: wrap; column-gap: clamp(18px,2.4vw,42px) }
+.inn-stories button, .inn-board a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: clamp(10px,.8vw,15px);
+  text-transform: uppercase;
+  font-weight: 700;
+  letter-spacing: .12em;
+  line-height: 1.4;
+  transition: color .35s;
+}
+.inn-stories svg, .inn-board svg { color: var(--gold) }
+.inn-stories button:hover, .inn-board a:hover { color: var(--gold) }
+.inn-board {
+  position: relative;
+  margin-top: clamp(54px,6vw,112px);
+  padding-top: clamp(24px,3vw,54px);
+  border-top: 1px solid var(--line);
+  grid-template-columns: .9fr 1fr 1fr;
+  column-gap: 4%;
+}
+.inn-board::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -5px;
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--gold);
+  box-shadow: 0 0 0 6px var(--ink);
+  background: var(--ink);
+  rotate: 45deg;
+}
+.inn-board h3 { margin: 3px 0 0; text-wrap: balance }
+.inn-board > div { padding-left: 12%; border-left: 1px solid var(--line) }
+.inn-board a { font-size: clamp(11px,.88vw,16px) }
+.inn-board svg:last-child { rotate: -45deg; width: 1.3em }
+.inn-board p, .inn-board .inn-calendar {
+  color: #cdd1ce;
+  font-size: clamp(14px,.97vw,18px);
+  text-transform: none;
+  letter-spacing: 0;
+  text-wrap: pretty;
+}
+.inn-board .inn-calendar { text-decoration: underline; text-underline-offset: .3em }
+
+@media (hover:hover) {
+  .inn-portrait:hover .inn-likeness::after { opacity: .1 }
+  .inn-portrait:hover { color: var(--ivory); border-color: var(--gold) }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .inn-portrait { transition: transform .75s var(--ease), color .45s, border-color .45s }
+  .inn-portrait[aria-pressed=true] { transform: translateY(-4%) }
+  .inn-portrait[aria-pressed=true] .inn-seal { animation: inn-seal .8s var(--ease) }
+  .inn-likeness { transition: transform 1.25s var(--ease) }
+  .inn-portrait[aria-pressed=true] .inn-likeness { transform: scale(1.05) }
+  .inn-bio[aria-hidden=false] { animation: inn-page .52s var(--ease) }
+  .inn-sparks {
+    position: absolute;
+    inset: 79% auto auto 16%;
+    width: 2px;
+    height: 2px;
+    border-radius: 100%;
+    box-shadow: 0 0 5px 1px #ffba68, 20px -85px 1px #ffd087, 38px -27px 2px 1px #f89949, 104px -45px 2px #ffc281, 77px 0 1px #ffcf91;
+    opacity: 0;
+  }
+  .inn-portrait[aria-pressed=true] .inn-sparks { animation: inn-embers 5s ease-in-out infinite paused }
+  .inn-visible .inn-portrait[aria-pressed=true] .inn-sparks { animation-play-state: running }
+  body:has(dialog[open]) .inn-visible .inn-portrait[aria-pressed=true] .inn-sparks { animation-play-state: paused }
+  @keyframes inn-page { from { opacity: .18; transform: translateY(8px) } }
+  @keyframes inn-seal { from { transform: scale(.75) rotate(-45deg) } }
+  @keyframes inn-embers {
+    0% { opacity: 0; transform: translate(0,24px) }
+    45% { opacity: .95 }
+    100% { opacity: 0; transform: translate(16px,-46px) }
+  }
+  @supports (animation-timeline: view()) {
+    .inn-gallery {
+      animation: inn-lift linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0% cover 25%;
+    }
+    @keyframes inn-lift {
+      from { transform: translateY(7%) }
+      to { transform: translateY(0) }
+    }
+  }
+  @media (hover:hover) {
+    .inn-portrait[aria-pressed=false]:hover { transform: perspective(860px) rotateY(-4deg) translateY(-2%) }
+    .inn-portrait:hover .inn-likeness { transform: scale(1.075) }
+  }
+}
+@media (max-width: 960px) {
+  .inn-company { grid-template-columns: .92fr 1fr; column-gap: 4%; row-gap: 22px }
+  .inn-board { column-gap: 3%; grid-template-columns: .83fr 1fr 1fr }
+  .inn-board > div { padding-left: 9% }
+}
+@media (max-width: 760px) {
+  .inn-company, .inn-board { max-width: 500px }
+  .inn-company { grid-template-areas: 'intro' 'portraits' 'profile'; grid-template-columns: 100% }
+  .common-room h2 { font-size: clamp(37px,10.6vw,58px); margin-top: 14px }
+  .inn-gallery { margin-top: 14px }
+  .inn-portrait { aspect-ratio: .72 }
+  .inn-name { font-size: clamp(12px,3.55vw,19px) }
+  .inn-bio p { margin-top: 10px }
+  .inn-bio blockquote { margin: 18px 0 10px }
+  .inn-board { grid-template-columns: 100%; gap: 16px; margin-top: 36px }
+  .inn-board > div { padding: 0; border: 0 }
+  .inn-board a { font-size: 12px }
+}

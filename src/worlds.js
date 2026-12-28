@@ -1,7 +1,7 @@
 import { bindDrag } from './drag.js'
 import { mountClimate } from './climate.js'
 
-const games = [
+export const games = [
   {
     genre: 'Fantasy epico',
     opening: 'Oltre il ponte spezzato ti aspetta un drago. Hai una spada, una promessa da mantenere e un solo tentativo.',

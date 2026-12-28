@@ -1,5 +1,5 @@
 import { tales } from '../src/tales.js'
-import { series } from '../src/catalog.js'
+import { series } from '../src/updates.js'
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
@@ -7,6 +7,7 @@ import { resolve, sep } from 'node:path'
 
 const site = 'https://b20.test'
 const root = resolve('dist')
+const countVideos = (kind = 'all') => series.filter(s => kind === 'all' || s.type === kind).flatMap(s => s.episodes).length
 let browser
 
 before(async () => {
@@ -17,7 +18,7 @@ before(async () => {
 })
 after(() => browser?.close())
 
-async function open(t, width, height, { reduced = false, webgl = true, hasTouch = false } = {}) {
+async function open(t, width, height, { reduced = false, webgl = true, hasTouch = false, uploads = [] } = {}) {
   const page = await browser.newPage({
     viewport: { width, height }, hasTouch,
     reducedMotion: reduced ? 'reduce' : 'no-preference',
@@ -35,6 +36,8 @@ async function open(t, width, height, { reduced = false, webgl = true, hasTouch 
   // Serve only the build. Video playback stays with the external provider.
   await page.route('**/*', route => {
     const { origin, pathname } = new URL(route.request().url())
+    if (origin === 'https://raw.githubusercontent.com') return route.fulfill({ json: uploads })
+    if (origin === 'https://www.youtube.com') return route.fulfill({ contentType: 'application/javascript', body: '' })
     if (origin === 'https://www.youtube-nocookie.com') {
       return route.fulfill({ contentType: 'text/html', body: '<p>Player</p>' })
     }
@@ -108,7 +111,7 @@ test('L’archivio anima i risultati visibili mantenendo le posizioni dei filtri
   const before = await gameplay.boundingBox()
   assert.ok(await p.locator('.episode.revealed').count() > 0)
   await gameplay.click()
-  assert.equal(await p.locator('.episode').count(), 6)
+  assert.equal(await p.locator('.episode').count(), countVideos('gameplay'))
   const after = await gameplay.boundingBox()
   assert.ok(Math.abs(before.y-after.y)<1)
   await p.keyboard.press('Escape')
@@ -122,15 +125,17 @@ test('Menu mobile, raccolte e copertine singole con movimento ridotto', async t 
   await p.locator('nav a[href="#giocate"]').click()
   assert.equal(await p.locator('.menu').getAttribute('aria-expanded'), 'false')
   assert.equal(await p.locator('.cover').count(), series.length)
-  await p.locator('.cover').first().click()
-  assert.equal(await p.locator('#library-title').textContent(), series[0].title)
+  const campaign = series.find(story => story.slug === 'furto')
+  await p.locator('[data-series=furto]').click()
+  assert.equal(await p.locator('#library-title').textContent(), campaign.title)
   assert.deepEqual(await p.locator('.episode').evaluateAll(rows => rows.map(r => r.dataset.video)),
-    series[0].episodes.map(e => e.id))
+    campaign.episodes.map(e => e.id))
   await p.locator('.view-all').click()
-  assert.equal(await p.locator('.episode').count(), 47)
+  assert.equal(await p.locator('.episode').count(), countVideos())
   await p.locator('#library .close').click()
+  await p.locator('.covers').evaluate(el => { el.scrollLeft = 0 })
   await p.locator('.turns .next').click()
-  await p.waitForFunction(() => document.querySelector('.shelf-count').textContent === '2 / 16')
+  await p.waitForFunction(n => document.querySelector('.shelf-count').textContent === '2 / ' + n, series.length)
   const single = p.locator('.cover[data-series="grimvale"]')
   await single.click()
   assert.equal(await p.locator('#cinema a').getAttribute('href'), await single.getAttribute('href'))
@@ -202,9 +207,10 @@ test('Archivio completo, filtri, ricerca, ordinamento e ritorno dal lettore', as
   await p.locator('.browse').click()
   const rows = p.locator('.episode')
   const ids = series.flatMap(story => story.episodes.map(episode => episode.id))
-  assert.equal(new Set(ids).size, 47)
+  assert.equal(new Set(ids).size, countVideos())
   assert.deepEqual(await rows.evaluateAll(nodes => nodes.map(n => n.dataset.video).sort()), ids.sort())
-  for (const [kind,count] of [['gdr',40],['gameplay',6],['film',1],['all',47]]) {
+  for (const kind of ['gdr','gameplay','film','all']) {
+    const count = countVideos(kind)
     await p.locator('[data-kind=' + kind + ']').click()
     assert.equal(await rows.count(), count)
   }
@@ -216,7 +222,7 @@ test('Archivio completo, filtri, ricerca, ordinamento e ritorno dal lettore', as
   assert.equal(await rows.count(), 3)
   await search.fill('QualcosaCheNonEsiste')
   await p.locator('.no-results').click()
-  assert.equal(await rows.count(), 47)
+  assert.equal(await rows.count(), countVideos())
   await search.fill('27 dic 2026 grimaldello')
   assert.equal(await rows.count(), 1)
   await rows.click()
@@ -237,8 +243,16 @@ async function dragFinger(page, selector, dx, dy) {
   const send = (type,t) => cdp.send('Input.dispatchTouchEvent',{
     type, touchPoints: type === 'touchEnd' ? [] : [{x:x+dx*t,y:y+dy*t}],
   })
+  // Dispatch a deliberate one-panel drag, independent of how fast CDP can
+  // deliver events on this machine. A burst can fling across several panels.
+  const frame = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)))
+  await frame()
   await send('touchStart',0)
-  for (let i=1;i<=8;i++) await send('touchMove',1-(1-i/8)**2)
+  for (let i=1;i<=12;i++) {
+    await frame()
+    await send('touchMove',1-(1-i/12)**2)
+  }
+  await frame()
   await send('touchEnd',1)
   await cdp.detach()
 }
@@ -362,7 +376,7 @@ test('Un gesto laterale sulla descrizione cambia mondo, quello verticale scorre 
 test('Telegram e strumenti dedicati ai sei giochi di B20', async t => {
   const p = await open(t, 390, 844, { reduced: true })
   assert.equal(await p.locator('a[href*="discord"]').count(), 0)
-  assert.equal(await p.locator('a[href="https://telegram.me/+_pBK8nBBIWlhOGRk"]').count(), 4)
+  assert.equal(await p.locator('a[href="https://telegram.me/+_pBK8nBBIWlhOGRk"]').count(), 5)
   assert.equal(await p.getByRole('tab').count(), 6)
   assert.deepEqual(await p.locator('[role=tab]').evaluateAll(tabs => tabs.map(tab => tab.id)),
     ['game-dnd','game-vampire','game-dishonored','game-cyberpunk','game-werewolf','game-hunter'])
@@ -442,3 +456,116 @@ for (const webgl of [true,false]) {
     assert.equal(await canvas.getAttribute('aria-label'), 'Risultato ' + n + '. Tira di nuovo')
   })
 }
+
+test('Film quasi a tutto schermo, anche in orizzontale, dalla taverna e dalla locandina', async t => {
+  const p = await open(t, 390, 844, { reduced: true, hasTouch: true })
+  const portraits = p.locator('.inn-portrait')
+  await portraits.last().tap()
+  const profile = p.locator('.inn-bio[aria-hidden=false]')
+  assert.match(await profile.locator('h3').textContent(), /^BohemyCake/)
+  await profile.locator('[data-story=grimvale]').tap()
+  assert.match(await p.locator('#film-title').textContent(), /Grimvale/)
+  await p.locator('#cinema .close').tap()
+  await portraits.first().tap()
+  await profile.locator('[data-story=furto]').tap()
+  assert.equal(await p.locator('#library-title').textContent(), 'Furto al Museo')
+  await p.keyboard.press('Escape')
+  const film = profile.locator('[data-story=origini]')
+  await film.tap()
+  assert.match(await p.locator('#cinema iframe').getAttribute('src'), /embed\/QhzJJRPX9mc/)
+  for (const [width,height] of [[390,844],[320,568],[812,320],[1440,900]]) {
+    await p.setViewportSize({width,height})
+    const modal = await p.locator('#cinema').boundingBox()
+    const frame = await p.locator('#cinema iframe').boundingBox()
+    const close = await p.locator('#cinema .close').boundingBox()
+    assert.ok(modal.width > width*.94 && modal.height > height*.93)
+    assert.ok(frame.width > width*.94 && frame.height > 200)
+    assert.ok(close.x + close.width <= width && close.y >= 0 && close.y+close.height <= frame.y)
+  }
+  await p.keyboard.press('Escape')
+  await p.locator('#cinema iframe').waitFor({state:'detached'})
+  assert.ok(await film.evaluate(el => document.activeElement === el))
+  await p.locator('.feature .button').click()
+  assert.equal(await p.locator('#film-title').textContent(), 'Le origini del male')
+  await p.locator('#cinema .close').click()
+  assert.equal(await p.locator('.inn-board a[href*="icalendar"]').count(), 1)
+})
+
+test('Un nuovo mondo dal feed, ricerca sicura, filtro e protezione dai duplicati', async t => {
+  const fresh = { id: 'B20Test1234', title: 'Dishonored | Sessione 1 – <img src=x> ⚔', date: '2027-01-03' }
+  const p = await open(t, 390, 844, { reduced:true, uploads:[
+    fresh, fresh,
+    { ...fresh, id: '5ObOwvuTau4', title:'Video rimosso' },
+    { ...fresh, id: 'B20Test5678', title:'Retro Gaming | Parte 1' },
+  ] })
+  await p.locator('[data-series=yt-B20Test1234]').waitFor({state:'attached'})
+  assert.equal(await p.locator('.total').textContent(), String(countVideos()+1))
+  assert.equal(await p.locator('a[data-video="5ObOwvuTau4"]').count(), 0)
+  await p.locator('.browse').click()
+  await p.locator('.setting').selectOption({label:'Dishonored'})
+  const result = p.locator('.episode[data-video=B20Test1234]')
+  assert.equal(await result.count(), 1)
+  assert.equal(await result.locator('img').count(), 0)
+  assert.match(await result.textContent(), /img src=x/)
+  await result.click()
+  assert.match(await p.locator('#cinema iframe').getAttribute('src'), /embed\/B20Test1234/)
+  await p.keyboard.press('Escape')
+  assert.equal(await p.locator('.setting').inputValue(), 'Dishonored')
+})
+
+test('Ripresa locale, ritorno agli episodi, riavvio e indisponibilità del player', async t => {
+  const p = await open(t, 1280, 800, { reduced:true })
+  await p.evaluate(() => {
+    window.YT = { Player: class {
+      constructor(frame, { events }) {
+        window.events = events
+        this.frame = frame
+        this.at = 130
+        events.onReady()
+        events.onStateChange({ data: 1 })
+      }
+      getDuration() { return 800 }
+      getCurrentTime() { return this.at }
+      seekTo(seconds) { this.at = seconds }
+      playVideo() { window.events.onStateChange({ data: 1 }) }
+      destroy() { this.frame.remove() }
+    } }
+  })
+  await p.locator('[data-series=furto]').click()
+  const first = p.locator('.episode').first()
+  await first.click()
+  await p.waitForFunction(() => window.events)
+  await p.keyboard.press('Escape')
+  await first.locator('.saved').waitFor({state:'visible'})
+  assert.equal(await first.locator('.saved').textContent(), 'Riprendi da 02:10')
+  await p.locator('.campaign-start a').click()
+  assert.match(await p.locator('#cinema iframe').getAttribute('src'), /start=130/)
+  await p.locator('.restart').click()
+  await p.keyboard.press('Escape')
+  await first.locator('.saved').waitFor({state:'hidden'})
+  await first.click()
+  assert.doesNotMatch(await p.locator('#cinema iframe').getAttribute('src'), /start=/)
+  await p.evaluate(() => window.events.onError({ data: 153 }))
+  await p.locator('#cinema .film-poster a').waitFor({state:'visible'})
+  assert.equal(await p.locator('#cinema .film-poster a').getAttribute('href'), await first.getAttribute('href'))
+  assert.equal(await p.locator('#cinema .film-poster .sheet-furto').count(), 1)
+})
+
+test('Anteprima desktop su consenso, una per volta, sospesa aprendo la galleria', async t => {
+  const p = await open(t, 1366, 860)
+  await p.evaluate(() => document.querySelector('#giocate').scrollIntoView({behavior:'instant'}))
+  const card = p.locator('.cover').first()
+  await card.evaluate(node => Promise.all(node.getAnimations().map(anim => anim.finished)))
+  const box = await card.boundingBox()
+  await p.mouse.move(box.x + 80, box.y + 250)
+  assert.equal(await p.locator('iframe').count(), 0)
+  await p.locator('.previews').click()
+  await p.mouse.move(box.x + 80, box.y + 250)
+  await p.locator('.preview-player').waitFor()
+  assert.match(await p.locator('.preview-player').getAttribute('src'), /mute=1/)
+  await p.locator('.browse').click()
+  assert.equal(await p.locator('iframe').count(), 0)
+  await p.keyboard.press('Escape')
+  await p.emulateMedia({ reducedMotion:'reduce' })
+  await p.locator('.previews').waitFor({ state: 'hidden' })
+})

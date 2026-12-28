@@ -1,13 +1,13 @@
 .sheet-furto { --sheet: url('/art/furto.webp') }
 .sheet-grimvale { --sheet: url('/art/grimvale.webp') }
 .sheet-radici { --sheet: url('/art/radici.webp') }
-.sheet-origini { --sheet: url('/art/hero.webp') }
+.sheet-origini { --sheet: url('/art/film.webp') }
 .sheet-abisso { --sheet: url('/art/abisso.webp') }
 .sheet-misteri { --sheet: url('/art/misteri.webp') }
 .sheet-terre { --sheet: url('/art/terre.webp') }
 .sheet-giochi { --sheet: url('/art/giochi.webp') }
 :is(.sheet-furto,.sheet-grimvale,.sheet-radici)::before { background-size: cover }
-.sheet-origini::before { background-size: cover; background-position: 82% center }
+.sheet-origini::before { background-size: cover; background-position: 77% center }
 .archive { padding-bottom: 36px }
 .archive-heading { margin-bottom: 20px; align-items: center }
 .browse { gap: 12px; font-size: 11px; min-height: 48px; padding: 11px 20px; align-self: flex-end }

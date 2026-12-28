@@ -1,5 +1,7 @@
 import { bindDrag } from './drag.js'
-import { series } from './catalog.js'
+import { series, loadSeries } from './updates.js'
+import { games } from './worlds.js'
+import { progress, timecode, youtubeFrame } from './cinema.js'
 
 const by = selector => document.querySelector(selector)
 const formatDate = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
@@ -7,27 +9,47 @@ const prints = {
   forgia: 'abisso crop-0', storia: 'abisso crop-1', riflesso: 'abisso crop-2',
   krein: 'misteri crop-0', fulmine: 'misteri crop-1', eldrin: 'misteri crop-2',
   cenere: 'terre crop-0', lune: 'terre crop-1', oblivion: 'terre crop-2',
-  vampire: 'giochi crop-0', wwz: 'giochi crop-1', rotta: 'giochi crop-2',
+  vampire: 'giochi crop-0', wwz: 'giochi crop-1',
 }
 
 const play = '<svg aria-hidden="true"><use href="#play"/></svg>'
-const art = slug => '<span aria-hidden="true" class="art-set sheet-' + (prints[slug] || slug) + '"></span>'
+function gameFor(story) {
+  return games.find(game => game.id === story.world || (!story.world && story.tag.startsWith('D&D') && game.id === 'dnd'))
+}
+
+function setting(story) {
+  return gameFor(story)?.name || (story.type === 'gameplay' ? story.title : story.type === 'film' ? 'Film di B20' : 'Altri titoli')
+}
+
+function art(story) {
+  const portrait = story.auto ? gameFor(story)?.portrait || 'sheet-radici' : 'sheet-' + (prints[story.slug] || story.slug)
+  return '<span aria-hidden="true" class="art-set ' + portrait + '"></span>'
+}
+
 const url = id => 'https://www.youtube.com/watch?v=' + id
 const normalize = text => text.toLowerCase().normalize('NFD')
   .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
 
-const videos = series.flatMap(story => story.episodes.map(episode => ({
-  ...episode, story,
-  keywords: normalize([story.title, episode.title, story.tag, episode.date, formatDate.format(new Date(episode.date))].join(' ')),
-})))
+function indexVideos(stories) {
+  return stories.flatMap(story => story.episodes.map((episode, index) => ({
+    ...episode, story, number: index + 1,
+    keywords: normalize([story.title, episode.title, story.tag, setting(story), episode.date, formatDate.format(new Date(episode.date))].join(' ')),
+  })))
+}
+
+function lastViewed(videos) {
+  return videos.filter(video => progress(video.id)).sort((a,b) => progress(b.id).updated - progress(a.id).updated)[0]
+}
 
 function videoLink(episode, story) {
   const link = document.createElement('a')
   link.href = url(episode.id)
   link.target = '_blank'
   link.rel = 'noopener noreferrer'
+  link.setAttribute('aria-haspopup','dialog')
   link.dataset.video = episode.id
   link.dataset.title = story.title
+  link.dataset.poster = story.slug
   link.dataset.type = story.episodes.length > 1 ? episode.title : story.tag
   return link
 }
@@ -43,19 +65,36 @@ function makeCover(story, open) {
   card.className = 'cover'
   card.draggable = false
   card.dataset.series = story.slug
-  const cta = single ? (story.type === 'gdr' ? 'Rivedi la giocata' : 'Guarda il ' + story.type) : 'Scegli fra ' + story.episodes.length + ' video'
-  card.innerHTML = `
-    ${art(story.slug)}
+  card.dataset.preview = story.episodes[0].id
+  const cta = single ? { gdr: 'Rivedi la giocata', gameplay: 'Guarda il gameplay', film: 'Guarda il film', other: 'Guarda il video' }[story.type]
+    : 'Scegli fra ' + story.episodes.length + ' video'
+  // Markup is static. Insert titles from the channel exclusively as text.
+  card.innerHTML = art(story) + `
     <span class="story">
-      <span class="eyebrow">${story.tag}</span>
-      <span class="story-title">${story.title}</span>
-      <span class="synopsis">${story.intro}</span>
+      <span class="eyebrow"></span>
+      <span class="story-title"></span>
+      <span class="synopsis"></span>
       <span class="watch">${play}${cta}</span>
     </span>`
+  card.querySelector('.eyebrow').textContent = story.tag
+  card.querySelector('.story-title').textContent = story.title
+  card.querySelector('.synopsis').textContent = story.intro
   return card
 }
 
+function playAction(episode, story, label) {
+  const link = videoLink(episode,story)
+  link.className = 'button gold'
+  link.innerHTML = play
+  link.append(label)
+  return link
+}
+
 function createArchive(motion) {
+  let videos
+  const settingSelect = by('.setting')
+  const campaign = by('.campaign')
+  const resume = by('.continue')
   const library = by('#library')
   const rows = library.querySelector('.videos')
   const count = library.querySelector('.found')
@@ -90,16 +129,45 @@ function createArchive(motion) {
     })
   }
 
+  function updateProgress() {
+    const last = lastViewed(videos)
+    resume.hidden = !last
+    if (last) {
+      const action = playAction(last, last.story, 'Riprendi da ' + timecode(progress(last.id).at))
+      const name = document.createElement('span')
+      name.textContent = last.story.title + ' · ' + last.title
+      const focused = resume.contains(document.activeElement)
+      resume.replaceChildren(name, action)
+      if (focused) action.focus({preventScroll: true})
+    }
+    if (!library.open) return
+    for (const link of rows.querySelectorAll('.episode')) {
+      const point = progress(link.dataset.video)
+      const marker = link.querySelector('.saved')
+      marker.hidden = !point
+      if (point) marker.textContent = 'Riprendi da ' + timecode(point.at)
+      link.style.setProperty('--watched', point ? 100*point.at/point.duration + '%' : '0%')
+    }
+    if (!selection) return
+    const saved = lastViewed(selection.episodes)
+    const cta = playAction(saved || selection.episodes[0], selection,
+      saved ? 'Riprendi da ' + timecode(progress(saved.id).at) : 'Primo episodio')
+    const focused = campaign.contains(document.activeElement)
+    campaign.querySelector('.campaign-start').replaceChildren(cta)
+    if (focused) cta.focus({preventScroll: true})
+  }
+
   function display(typing = false) {
     const words = normalize(input.value).split(' ')
     const matches = videos.filter(episode => {
-      if (selection) return selection === episode.story
+      if (selection) return selection.slug === episode.story.slug
+      if (settingSelect.value && setting(episode.story) !== settingSelect.value) return false
       return (kind === 'all' || episode.story.type === kind) && words.every(word => episode.keywords.includes(word))
     })
     matches.sort((a,b) => (newest ? -1 : 1)*a.date.localeCompare(b.date))
     if (typing && matches.length === previous.length && matches.every((item,i) => item === previous[i])) return
     previous = matches
-    count.textContent = matches.length + ' video'
+    count.textContent = matches.length + (selection ? ' episodi' : ' video')
     tabs.forEach(tab => tab.setAttribute('aria-pressed', tab.dataset.kind === kind))
     sort.textContent = newest ? 'Più recenti ↓' : 'Più vecchi ↑'
     sort.setAttribute('aria-label', newest ? 'Mostra prima i video più vecchi' : 'Mostra prima i video più recenti')
@@ -107,16 +175,20 @@ function createArchive(motion) {
       const { story } = episode
       const link = videoLink(episode,story)
       link.className = 'episode'
-      const name = selection ? episode.title : story.title
-      const sub = selection ? story.tag : episode.title
       link.innerHTML = `
-        <span class="still">${art(story.slug)}${play}</span>
+        <span class="still">${art(story)}${play}</span>
         <span class="episode-info">
-          <strong>${name}</strong>
-          <span>${sub}</span>
+          <strong></strong>
+          <span class="subtitle"></span>
+          <span class="saved" hidden></span>
         </span>
-        <span class="release"><time datetime="${episode.date}">${formatDate.format(new Date(episode.date))}</time>
-        <span>${episode.duration}</span></span>`
+        <span class="release"><time></time><span></span></span>`
+      link.querySelector('strong').textContent = selection ? episode.title : story.title
+      link.querySelector('.subtitle').textContent = selection ? 'Episodio ' + String(episode.number).padStart(2,'0') : episode.title
+      const date = link.querySelector('time')
+      date.dateTime = episode.date
+      date.textContent = formatDate.format(new Date(episode.date))
+      link.querySelector('.release span').textContent = episode.duration || 'YouTube'
       return link
     })
     rows.replaceChildren(...links)
@@ -130,6 +202,7 @@ function createArchive(motion) {
     }
     rows.scrollTop = 0
     if (!library.open) library.showModal()
+    updateProgress()
     alignFilter()
     revealRows(typing)
   }
@@ -139,13 +212,29 @@ function createArchive(motion) {
     kind = 'all'
     newest = !story
     input.value = ''
-    library.querySelector('.filters').hidden = Boolean(story)
-    viewAll.hidden = !story
-    sort.hidden = Boolean(story)
+    settingSelect.value = ''
+    library.classList.toggle('in-story', Boolean(story))
+    library.querySelector('.filters').hidden = settingSelect.hidden = sort.hidden = Boolean(story)
+    viewAll.hidden = campaign.hidden = !story
     by('#library-title').textContent = story?.title ?? 'Tutti i video'
     library.querySelector('.eyebrow').textContent = story?.tag ?? 'Archivio B20'
+    if (story) {
+      campaign.innerHTML = art(story) + '<div><p></p><div class="campaign-start"></div></div>'
+      campaign.querySelector('p').textContent = story.intro
+    }
     display()
   }
+
+  function populate(stories) {
+    videos = indexVideos(stories)
+    by('.total').textContent = videos.length
+    const settings = [...new Set(stories.map(setting))]
+    settingSelect.replaceChildren(new Option('Tutti i mondi',''), ...settings.map(name => new Option(name,name)))
+    by('[data-kind=other]').hidden = !stories.some(story => story.type === 'other')
+    updateProgress()
+  }
+  by('#cinema').addEventListener('close',updateProgress)
+  settingSelect.addEventListener('change', () => display())
   input.addEventListener('input', () => display(true))
   tabs.forEach(tab => tab.addEventListener('click', () => {
     if (kind === tab.dataset.kind) return
@@ -154,18 +243,79 @@ function createArchive(motion) {
   }))
   sort.addEventListener('click', () => { newest = !newest; display() })
   viewAll.addEventListener('click', () => { open(); input.focus() })
-  by('.total').textContent = videos.length
   by('.browse').addEventListener('click', () => open())
-  return open
+  return { open, populate }
+}
+
+// Previews are optional. A single player sits above the illustration, outside
+// the link/button, leaving the title and episode picker interactive.
+function mountPreviews(track, motion) {
+  const button = by('.previews')
+  const shelf = track.parentElement
+  const desktop = matchMedia('(hover:hover) and (pointer:fine) and (min-width:1000px)')
+  if (location.protocol === 'file:' || navigator.connection?.saveData) return
+  let timer, card, frame, hoverLeft
+  function stop() {
+    clearTimeout(timer)
+    frame?.remove()
+    frame = card = null
+  }
+  function check() {
+    stop()
+    button.hidden = motion.matches || !desktop.matches
+    if (button.hidden) button.setAttribute('aria-pressed', 'false')
+  }
+  check()
+  desktop.addEventListener('change',check)
+  motion.addEventListener('change',check)
+  button.addEventListener('click', () => {
+    stop()
+    button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'))
+  })
+  function preview() {
+    if (!card || document.hidden || by('dialog[open]') || track.matches('.dragging,.settling')) return
+    const box = shelf.getBoundingClientRect()
+    const width = card.clientWidth - 26
+    const height = Math.max(200, Math.round(width * 9/16))
+    const left = card.offsetLeft - track.scrollLeft + 13
+    const top = card.offsetTop + 13
+    if (width < 200 || left < 0 || left+width > box.width || box.top+top < 0 || box.top+top+height > innerHeight) return
+    frame = youtubeFrame(card.dataset.preview, card.querySelector('.story-title').textContent, true)
+    frame.className = 'preview-player'
+    Object.assign(frame.style, { top: top+'px', left: left+'px', width: width+'px', height: height+'px' })
+    shelf.append(frame)
+  }
+  shelf.addEventListener('pointerover', event => {
+    if (event.target === frame || event.pointerType !== 'mouse' || button.getAttribute('aria-pressed') !== 'true') return
+    const next = event.target.closest('.cover')
+    if (card === next) return
+    stop()
+    if (!next || event.buttons) return
+    card = next
+    hoverLeft = track.scrollLeft
+    timer = setTimeout(preview,750)
+  })
+  shelf.addEventListener('pointerleave', stop)
+  track.addEventListener('pointerdown',stop)
+  // Tilting an edge card can move the native scroll container by a few pixels.
+  track.addEventListener('scroll',() => {
+    if (card && Math.abs(hoverLeft-track.scrollLeft) > 10) stop()
+  },{ passive: true })
+  window.addEventListener('resize',stop)
+  window.addEventListener('scroll',stop,{ passive: true })
+  document.addEventListener('visibilitychange',stop)
+  document.addEventListener('click',stop,true)
 }
 
 // Native horizontal scrolling provides touch inertia and keyboard focus.
 // Arrow controls advance by one visible group, preserving the last full row.
 export function mountGallery(motion) {
-  const open = createArchive(motion)
+  const { open, populate } = createArchive(motion)
   const track = by('.covers')
-  const cards = series.map(story => makeCover(story,open))
+  populate(series)
+  let cards = series.map(story => makeCover(story,open))
   track.replaceChildren(...cards)
+  mountPreviews(track,motion)
   const meter = by('.shelf-line i')
   const label = by('.shelf-count')
   let first = 0, visible = 0, step = 0
@@ -271,4 +421,37 @@ export function mountGallery(motion) {
     })
   }, { rootMargin: '0px 0px 56px' })
   watcher.observe(track)
+
+  // Keep the current cover and catalogue stable while the visitor is using
+  // a dialog, dragging the rail or reading it with keyboard focus.
+  loadSeries().then(stories => {
+    if (stories === series) return
+    function apply() {
+      if (by('dialog[open]')) {
+        document.addEventListener('close',apply,{ capture:true, once:true })
+        return
+      }
+      if (track.matches(':active,.dragging')) {
+        setTimeout(apply, 300)
+        return
+      }
+      if (track.matches(':focus-within')) {
+        track.addEventListener('focusout',() => setTimeout(apply),{ once:true })
+        return
+      }
+      const current = onstage && cards[first].dataset.series
+      populate(stories)
+      cards = stories.map(story => makeCover(story,open))
+      track.replaceChildren(...cards)
+      measure()
+      if (current) track.scrollLeft = Math.max(0,cards.findIndex(card => card.dataset.series === current))*step
+      position()
+    }
+    apply()
+  })
+
+  return slug => {
+    const card = cards.find(node => node.dataset.series === slug)
+    card?.click()
+  }
 }

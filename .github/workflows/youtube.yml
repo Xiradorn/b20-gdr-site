@@ -1,0 +1,37 @@
+name: Aggiorna i video YouTube di B20
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: youtube-catalog
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Verifica il catalogo e scarica il feed pubblico
+        run: |
+          node --test tests/sync.test.js
+          node scripts/sync-youtube.js
+      - name: Pubblica solo gli aggiornamenti del catalogo
+        run: |
+          git add -- src/youtube.json
+          if git diff --cached --quiet -- src/youtube.json; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Aggiorna i video dal canale YouTube B20' -- src/youtube.json
+          git push origin HEAD:main

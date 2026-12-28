@@ -1,3 +1,5 @@
+import { mountCinema } from './cinema.js'
+import { mountTavernRoom } from './common-room.js'
 import { mountVoyage } from './voyage.js'
 import { tales } from './tales.js'
 import { mountGallery } from './gallery.js'
@@ -49,26 +51,9 @@ header.addEventListener('focusout', e => {
 })
 matchMedia('(max-width: 960px)').addEventListener('change', () => showMenu(false))
 
-// No third-party player or tracking request is made before a visitor picks a film.
 const dialog = find('#cinema')
-const screen = find('.screen')
 const library = find('#library')
-document.addEventListener('click', e => {
-  const link = e.target.closest('a[data-video]')
-  if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !dialog.showModal || location.protocol === 'file:') return
-  e.preventDefault()
-  const { video, title, type } = link.dataset
-  find('#film-title').textContent = title
-  find('#cinema .eyebrow').textContent = type
-  find('#cinema a').href = link.href
-  const frame = document.createElement('iframe')
-  frame.title = title
-  frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'
-  frame.referrerPolicy = 'strict-origin-when-cross-origin'
-  frame.src = 'https://www.youtube-nocookie.com/embed/' + video + '?autoplay=1&rel=0'
-  screen.replaceChildren(frame)
-  dialog.showModal()
-})
+mountCinema(dialog)
 for (const modal of [dialog,library]) {
   modal.querySelector('.close').addEventListener('click', () => modal.close())
   modal.addEventListener('click', event => {
@@ -77,7 +62,8 @@ for (const modal of [dialog,library]) {
     if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) modal.close()
   })
 }
-dialog.addEventListener('close', () => screen.replaceChildren())
+const openStory = mountGallery(motion)
+mountTavernRoom(motion,openStory)
 
 const voyage = mountVoyage(motion)
 let tale = tales.dnd
@@ -116,7 +102,6 @@ function showResult(number) {
 
 let mount
 mountWorlds(motion, chooseWorld)
-mountGallery(motion)
 const moveMarker = mountMotion(motion, nav)
 // Build the die only when approaching the last chapter, or on an immediate roll.
 const loadDie = () => mount ??= import('./die.js')
