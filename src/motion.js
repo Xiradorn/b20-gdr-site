@@ -1,3 +1,5 @@
+import { mountBrand } from './brand.js'
+
 // Keep the original headings, emphasis, inter-word spaces and accessible
 // names. Only the ink inside each mask moves, so line breaks stay stable.
 function prepareTitle(title) {
@@ -91,6 +93,7 @@ function surfaces(motion) {
 export function mountMotion(motion, links) {
   document.querySelectorAll('h1,h2:not(.world-caption h2)').forEach(prepareTitle)
   surfaces(motion)
+  mountBrand(motion)
   const observer = new IntersectionObserver(entries => {
     for (const entry of entries) {
       if (!entry.isIntersecting) continue

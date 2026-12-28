@@ -123,6 +123,50 @@ test('Anteprima locale spenta, riprova e chiusura prima del caricamento', async 
   await page.locator('#cinema iframe').waitFor({state:'detached'})
 })
 
+test('Il logo B20 ripete il lancio al passaggio del mouse e con Tab senza spostare il link', async t => {
+  const page = await open(t, 1366, 768, { webgl: false })
+  const logo = page.locator('.masthead .brand')
+  const die = logo.locator('canvas')
+  const start = await logo.boundingBox()
+  await die.waitFor({state:'detached'})
+  await logo.hover()
+  await page.waitForFunction(() => {
+    const seal = document.querySelector('.masthead .brand-seal')
+    const canvas = seal.querySelector('canvas')
+    return canvas && seal.querySelector('img').style.opacity === '0'
+      && canvas.getContext('2d').getImageData(160,180,1,1).data[3] > 0
+  })
+  assert.deepEqual(await logo.boundingBox(), start)
+  assert.equal(await logo.locator('.brand-name').evaluate(el => getComputedStyle(el).animationName), 'seal-light')
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await die.waitFor({state:'detached'})
+  assert.equal(await logo.locator('img').evaluate(el => getComputedStyle(el).opacity), '1')
+  await page.mouse.move(0,0)
+  await logo.hover()
+  assert.equal(await die.count(), 0)
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await page.locator('.skip').focus()
+  await page.keyboard.press('Tab')
+  await die.waitFor({state:'visible'})
+  await die.waitFor({state:'detached'})
+  assert.deepEqual(await logo.boundingBox(), start)
+})
+
+test('Un tocco sul logo rilancia il D20 anche dal file locale e il footer riporta all’inizio', async t => {
+  const page = await open(t, 320, 640, { local:true, hasTouch:true, webgl:false })
+  const logo = page.locator('.masthead .brand')
+  await logo.locator('canvas').waitFor({state:'detached'})
+  await logo.tap()
+  await logo.locator('canvas').waitFor({state:'visible'})
+  await page.evaluate(() => scrollTo({top:document.body.scrollHeight,behavior:'instant'}))
+  const footer = page.locator('footer .brand')
+  await footer.locator('canvas').waitFor({state:'visible'})
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320)
+  await footer.tap()
+  await page.waitForFunction(() => location.hash === '#inizio' && scrollY === 0)
+  await footer.locator('canvas').waitFor({state:'detached'})
+})
+
 test('Parole, fuoco e portale seguono la preferenza di movimento anche a pagina aperta', async t => {
   const p = await open(t, 390, 844)
   const title = p.getByRole('heading', { name: 'Tira il dado. Scrivi la storia.' })

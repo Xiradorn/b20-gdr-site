@@ -40,6 +40,7 @@ Per creare una copia apribile con un doppio clic usa `npm run build:standalone`.
 Lo scorrimento della pagina rimane nativo. Il portale e il D20 distribuiscono i cambiamenti di posizione su più fotogrammi per attenuare gli scatti della rotellina. I collegamenti ai capitoli, la lettura da tastiera e i gesti sul telefono restano disponibili durante le transizioni.
 
 - `src/motion.js` e `src/motion.css` coordinano l’ingresso dei titoli, l’indicatore del menu, l’ingresso laterale delle scene e delle copertine, i riflessi sui ritratti e la risposta dei pulsanti al puntatore.
+- `src/brand.js` anima il sigillo B20 in testata e a fondo pagina. Il D20 compie un giro, mostra il 20 e torna al simbolo originale. Il lancio dura 1,8 secondi e si può ripetere passando il mouse, raggiungendo il logo con Tab o toccandolo. [Guarda l’animazione ingrandita](docs/logo-b20.gif).
 - `src/dragon.js` calcola il getto di fuoco, il fumo e le scintille nella scena iniziale con WebGL 2. Avvicinare il puntatore al drago anticipa il prossimo soffio.
 - `src/armillary.js` modella in Three.js gli anelli di ottone e le dodici gemme del portale. Gli anelli ruotano con lo scorrimento e si inclinano seguendo il puntatore. Il quadrante in SVG resta visibile anche senza WebGL.
 - `src/dial.js` disegna il bordo luminoso del passaggio in taverna. In `src/tavern.js` le luci e il percorso sulla mappa seguono l’inquadratura.
