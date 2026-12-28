@@ -1,0 +1,23 @@
+{
+  "name": "b20-gdr",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "npm run build && node --test tests/*.test.js",
+    "build:standalone": "node scripts/standalone.js"
+  },
+  "dependencies": {
+    "@fontsource/cinzel": "^5.2.0",
+    "@fontsource/cormorant-garamond": "^5.2.0",
+    "@fontsource/manrope": "^5.2.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.62.1",
+    "vite": "^8.4.6"
+  }
+}

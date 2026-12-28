@@ -1,0 +1,156 @@
+@media (min-aspect-ratio: 21/10) {
+  .landscape { top: 46% }
+  .lead { padding-top: 5vh }
+  .lead .actions { margin-top: 25px }
+}
+@media (min-width: 1800px) {
+  .eyebrow, nav a, .button, .play-link, .text-link { font-size: 14px }
+  .join { min-height: 54px }
+  .gold { min-height: 68px; padding-inline: 38px }
+}
+@media (max-width: 1160px) {
+  :root { --edge: 4.5vw; --gutter: 7vw }
+  .chapter-copy { width: 46% }
+  .chapter .actions { flex-wrap: wrap; gap: 12px 25px }
+  .chapter .text-link { font-size: 11px }
+  .fate .actions { align-items: flex-start }
+  .masthead { grid-template-columns: auto 1fr auto }
+  .cover { min-height: 460px }
+  .shade { background: linear-gradient(#060b0de3,transparent 28%,transparent 68%,#050b0df7),linear-gradient(90deg,#03090cba,#050b0dbe 32%,#060c0e42 60%,transparent 78%) }
+}
+@media (min-width: 761px) and (max-aspect-ratio: 6/5) {
+  .landscape { width: 145%; right: -9%; top: 44% }
+  .landscape::after { content: ''; position: absolute; inset: -2px; background: linear-gradient(var(--ink),transparent 14%,transparent 70%,var(--ink)) }
+  .lead { padding-top: 14vh; margin-left: 6vw }
+  .lead p { max-width: 46vw }
+  .lead p br { display: none }
+  h1 { font-size: 8.5vw }
+}
+@media (max-width: 960px) {
+  .masthead, .masthead.scrolled { display: flex; padding-inline: var(--edge); height: 78px; gap: 24px }
+  .join { margin-left: auto }
+  .menu { display: grid; place-content: center; gap: 7px; width: 42px; height: 44px; margin-right: -6px }
+  .menu span { background: var(--gold); height: 1.5px; width: 28px; transition: transform .3s }
+  .menu[aria-expanded=true] span:first-child { transform: translateY(4.25px) rotate(45deg) }
+  .menu[aria-expanded=true] span:last-child { transform: translateY(-4.25px) rotate(-45deg) }
+  .masthead.open { background: #070d0e }
+  nav { position: absolute; inset: 100% 0 auto; display: none; flex-direction: column; gap: 6px; background: #070d0efc; border-bottom: 1px solid var(--line); padding: 18px 0 32px; box-shadow: 0 35px 75px #03060773 }
+  .open nav { display: flex; animation: emerge .35s var(--ease) both }
+  nav a { min-width: 66%; text-align: center; padding-block: 18px }
+  .chapter h2 { font-size: 56px }
+  .lead p { font-size: 15px }
+  .gold { min-height: 54px; padding-inline: 21px }
+  .actions { gap: 22px }
+  .actions .button, .play-link { font-size: 11px }
+  .covers { grid-template-columns: 1fr; gap: 26px }
+  .cover { min-height: 395px; aspect-ratio: auto }
+  .cover img { object-position: center 32% }
+  .story { padding: 34px }
+  .story p { font-size: 15px; max-width: 46ch }
+  .story h3 { font-size: 40px }
+  .channels { gap: 20px }
+  .socials { gap: 7px }
+  .tavern, .fate { min-height: 90svh }
+  .archive-heading { flex-wrap: wrap; margin-bottom: 26px }
+}
+@media (max-width: 760px) {
+  :root { --edge: 6vw; --gutter: 7vw; scroll-padding-top: 64px }
+  .masthead, .masthead.scrolled { height: 66px; gap: 13px }
+  .brand { font-size: 29px }
+  .join { font-size: 9px; gap: 8px; padding: 8px 13px; min-height: 37px; letter-spacing: .085em }
+  .join svg { width: 16px; height: 16px }
+  .menu span { width: 24px }
+  .portal .hero { top: min(0px, 100svh - 692px) }
+  .roll { min-width: 138px }
+  .hero-stage { min-height: 692px; align-items: flex-end; justify-content: center }
+  .landscape { width: max(134vw, 106svh, 720px); right: auto; left: 50%; top: 0; translate: -71% 0%; scale: 1.025; transform-origin: 71% 34% }
+  .shade { background: linear-gradient(180deg, #04090ce3 0%, #080e1030 11%, transparent 28%, #080e1052 41%, #080e10ed 58%, var(--ink) 70%) }
+  .lead { padding-top: 0; margin: 0 auto max(11.5svh, 82px); width: 100%; text-align: center; padding-inline: 5vw }
+  .eyebrow { font-size: 10px; letter-spacing: .21em; gap: 13px }
+  .intro-line { justify-content: center; text-shadow: 0 1px 5px #000 }
+  .flourish { width: 36px }
+  .intro-line::after { content: ''; height: 1px; width: 36px; background: var(--gold) }
+  h1 { font-size: min(13.45vw,8.35svh,80px); margin: 16px auto 0; line-height: .96 }
+  h1 span, h1 em { margin-inline: auto }
+  h1 em { padding: 0 .04em }
+  .lead p { font-size: clamp(14px, 3.5vw, 16px); line-height: 1.6; margin: 17px auto 0; max-width: 36ch; text-wrap: balance }
+  .lead p br { display: none }
+  .lead .actions { margin: 24px auto 0; justify-content: center; gap: clamp(13px,5vw,34px) }
+  .actions .button, .play-link { font-size: 10px; letter-spacing: .08em; gap: 9px }
+  .actions .button { padding-inline: clamp(14px,4vw,25px); min-height: 48px }
+  .gold svg { width: 17px; height: 17px }
+  .play-orb { width: 32px; height: 32px }
+  .play-orb svg { width: 13px; height: 13px }
+  .footline { inset: auto var(--edge) 18px }
+  .scroll-hint { font-size: 0; gap: 0; transform: none; width: 44px; justify-content: center; min-height: 44px }
+  .scroll-hint svg { width: 26px; height: 22px }
+  .counter { font-size: 14px; gap: 10px }
+  .counter i { width: 44px }
+  .counter span { font-size: 18px }
+  .socials { gap: 3px }
+  .socials a { width: 28px }
+  .socials svg, .socials a:nth-child(2) svg { width: 16px; height: 16px }
+  .chapter { padding: 70px var(--gutter) }
+  .tavern, .fate { flex-direction: column; min-height: auto; gap: 22px }
+  .chapter-copy, .fate .chapter-copy { width: 100%; max-width: none }
+  .inn-visual { position: relative; inset: auto; width: 100vw; aspect-ratio: 1.15; margin-bottom: -10vw }
+  .inn-visual img { object-position: 8% 50% }
+  .inn-visual::after { background: linear-gradient(var(--ink),transparent 24%,transparent 53%,#070e10 100%) }
+  .chapter h2 { font-size: clamp(50px,11vw,70px); margin-top: 20px }
+  .chapter h2 em { display: inline }
+  .chapter-copy p { margin-top: 22px; font-size: 15px; max-width: none }
+  .chapter .actions { margin-top: 20px; gap: 6px 20px; align-items: center }
+  .chapter .text-link { font-size: 10px; gap: 7px }
+  .archive { padding-block: 65px }
+  .archive-heading { display: grid }
+  .cover { min-height: 425px; aspect-ratio: .78 }
+  .story { padding: 28px }
+  .story h3 { font-size: 36px }
+  .story p { font-size: 14px; line-height: 1.5; margin: 14px 0 18px }
+  .library { margin-top: 24px }
+  .relic { width: min(76vw,370px); order: -1; margin: 0 auto 34px }
+  .outcome { min-height: 84px }
+  footer { padding-block: 32px; display: grid; grid-template-columns: auto auto; row-gap: 22px }
+  .channels { grid-row: 2; grid-column: span 2; justify-content: space-between; gap: 6px }
+  .top-link { justify-self: end }
+  .channels a, .top-link { font-size: 10px }
+  .film-header h3 { font-size: 28px }
+  .film-header .eyebrow { font-size: 9px }
+}
+@media (max-width: 369px) {
+  .brand { font-size: 24px }
+  .join { padding-inline: 10px }
+  .lead .actions { gap: 12px }
+  .lead .actions .button, .play-link { font-size: 9px; letter-spacing: .06em; gap: 6px }
+  .socials { gap: 0 }
+  .channels a { font-size: 9px }
+}
+@media (max-width: 760px) and (max-height: 700px) and (orientation: portrait) {
+  .hero-stage { min-height: 590px }
+  .portal .hero { top: min(0px, 100svh - 590px) }
+  .landscape { width: max(107svh,635px) }
+  .lead { margin-bottom: 65px }
+  .lead p { font-size: 13px; margin-top: 11px }
+  .lead .actions { margin-top: 15px }
+  .lead h1 { font-size: min(12vw,50px); margin-top: 10px }
+  .footline { bottom: 8px }
+}
+@media (max-height: 580px) and (orientation: landscape) {
+  .lead { text-align: left; width: 65%; margin: 0 auto 0 6vw; padding: 0 }
+  .lead h1 { font-size: min(8.7vw,66px); margin: 14px 0 0 }
+  .lead h1 span, .lead h1 em { margin-inline: 0; padding: 0 }
+  .intro-line, .lead .actions { justify-content: flex-start }
+  .intro-line::after { display:none }
+  .lead p { max-width: 310px; margin: 14px 0; text-wrap: initial }
+  .hero-stage { align-items: center }
+  .shade { background: linear-gradient(90deg, #060c0eea, #060c0ecc 38%, transparent 76%), linear-gradient(#060b0dc9, transparent 30%, transparent 65%, #070d0ef7) }
+  .hero-stage { min-height: 545px }
+  .landscape { width: max(100%,969px); top: 50%; left: auto; right: min(0px, (100% - 969px)*.21); translate: 0 -50% }
+  .portal .hero { top: min(0px, 100svh - 545px) }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { scroll-behavior: auto }
+  *, *::before, *::after { animation: none !important; transition: none !important }
+  #community { scroll-margin-top: 0 }
+  .landscape, .lead { will-change: auto }
+}

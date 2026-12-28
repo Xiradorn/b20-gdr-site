@@ -1,0 +1,238 @@
+import { atmosphere } from './atmosphere.js'
+import { makeDial } from './dial.js'
+
+const find = selector => document.querySelector(selector)
+const motion = matchMedia('(prefers-reduced-motion: reduce)')
+const header = find('.masthead')
+const toggle = find('.menu')
+const nav = [...document.querySelectorAll('nav a')]
+const chapters = nav.map(a => find(a.hash))
+const fate = chapters[3]
+const tavernScene = find('.tavern')
+const tavernCopy = find('.tavern .chapter-copy')
+
+function showMenu(open) {
+  header.classList.toggle('open', open)
+  toggle.setAttribute('aria-expanded', open)
+  toggle.setAttribute('aria-label', open ? 'Chiudi il menu' : 'Apri il menu')
+}
+
+toggle.addEventListener('click', () => showMenu(!header.classList.contains('open')))
+document.addEventListener('click', e => {
+  if (!toggle.contains(e.target) && header.classList.contains('open')) showMenu(false)
+})
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && header.classList.contains('open')) {
+    showMenu(false)
+    toggle.focus()
+  }
+})
+header.addEventListener('focusout', e => {
+  if (e.relatedTarget && !header.contains(e.relatedTarget)) showMenu(false)
+})
+matchMedia('(max-width: 960px)').addEventListener('change', () => showMenu(false))
+
+// No third-party player or tracking request is made before a visitor picks a film.
+const dialog = find('#cinema')
+const screen = find('.screen')
+for (const link of document.querySelectorAll('[data-video]')) {
+  link.addEventListener('click', e => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !dialog.showModal || location.protocol === 'file:') return
+    e.preventDefault()
+    const { video, title, type } = link.dataset
+    const name = title || link.querySelector('h3').textContent
+    find('#film-title').textContent = name
+    find('#cinema .eyebrow').textContent = type || link.querySelector('.eyebrow').textContent
+    find('#cinema a').href = link.href
+    const frame = document.createElement('iframe')
+    frame.title = name
+    frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'
+    frame.referrerPolicy = 'strict-origin-when-cross-origin'
+    frame.src = 'https://www.youtube-nocookie.com/embed/' + video + '?autoplay=1&rel=0'
+    screen.replaceChildren(frame)
+    dialog.showModal()
+  })
+}
+find('.close').addEventListener('click', () => dialog.close())
+dialog.addEventListener('click', event => {
+  if (event.target !== dialog) return
+  const { left, right, top, bottom } = dialog.getBoundingClientRect()
+  if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) dialog.close()
+})
+dialog.addEventListener('close', () => screen.replaceChildren())
+
+const endings = [
+  'Un colpo di tosse. Il drago starnutisce e incenerisce il tuo mantello. Almeno ora avete rotto il ghiaccio.',
+  'La tua voce trema. Il drago ti chiede di tornare con il tributo più raro del regno, una barzelletta che non conosca già.',
+  'Il drago accetta la tregua, ma vuole qualcosa in cambio. Dovrai passare la notte a fare la guardia al suo tesoro.',
+  'Il drago abbassa il muso e ti lascia passare. Prima di ripartire, ti sussurra la parola che apre le porte della cittadella.',
+  'Il drago china il capo. Salti in sella e insieme sorvolate la cittadella. Questa volta la leggenda parlerà di voi due.',
+]
+const roll = find('.roll')
+const result = find('.outcome')
+function showResult(number) {
+  const title = document.createElement('strong')
+  const description = document.createElement('p')
+  title.textContent = number === 20 ? '20 naturale! ' : number === 1 ? '1 naturale! ' : 'Hai fatto ' + number + '. '
+  const index = number === 1 ? 0 : number <= 7 ? 1 : number <= 13 ? 2 : number < 20 ? 3 : 4
+  description.append(title, endings[index])
+  result.replaceChildren(description)
+  roll.firstChild.textContent = 'Tira ancora '
+  if (!motion.matches) {
+    description.animate([{ opacity: 0, transform: 'translateY(12px)' },{ opacity: 1, transform: 'none' }], { duration: 540, easing: 'ease-out' })
+  }
+}
+
+// Load Three only when approaching the last chapter, or on an immediate roll.
+let mount
+const loadDie = () => mount ??= import('./die.js')
+  .then(module => module.mountDie(find('#die'), showResult))
+  .catch(() => ({ roll: () => showResult(1 + Math.floor(Math.random() * 20)) }))
+const observer = new IntersectionObserver(([entry]) => {
+  if (entry.isIntersecting) {
+    loadDie()
+    observer.disconnect()
+  }
+}, { rootMargin: '600px' })
+observer.observe(fate)
+roll.addEventListener('click', async () => (await loadDie()).roll())
+
+const clamp = t => Math.max(0, Math.min(1, t))
+const smooth = t => clamp(t) ** 2 * (3 - 2 * clamp(t))
+const stage = find('.hero-stage')
+const lead = find('.lead')
+const landscape = find('.landscape')
+const embers = find('#embers')
+const foot = find('.footline')
+const tavern = find('.inn-visual img')
+const orbit = find('.orbit')
+const covers = [...document.querySelectorAll('.cover')]
+const dial = makeDial()
+stage.append(dial)
+function portalMode() {
+  find('.opening').classList.toggle('portal',!motion.matches)
+}
+portalMode()
+motion.addEventListener('change', portalMode)
+tavernScene.addEventListener('focusin', e => {
+  if (e.target.matches(':focus-visible') && chapters[1].getBoundingClientRect().top > 0) {
+    chapters[1].scrollIntoView({behavior: 'instant'})
+  }
+})
+stage.addEventListener('focusin', e => {
+  if (e.target.matches(':focus-visible') && travel > .2) scrollTo({top: 0, behavior:'instant'})
+})
+
+for (const card of covers) {
+  card.addEventListener('pointermove', e => {
+    if (motion.matches || e.pointerType !== 'mouse') return
+    const rect = card.getBoundingClientRect()
+    const x = (e.clientX-rect.left)/rect.width
+    const y = (e.clientY-rect.top)/rect.height
+    card.style.setProperty('--x', (0.5-y)*9+'deg')
+    card.style.setProperty('--y', (x-0.5)*12+'deg')
+    card.style.setProperty('--light-x', x*100+'%')
+    card.style.setProperty('--light-y', y*100+'%')
+  })
+  card.addEventListener('pointerleave', () => {
+    for (const key of ['--x','--y','--light-x','--light-y']) card.style.removeProperty(key)
+  })
+}
+
+let active = -1, travel = 0, visible = false, draw, frame = 0
+let x = 0, y = 0, aimX = 0, aimY = 0, last = 0, age = 0
+function animate(now) {
+  frame = 0
+  if (motion.matches || !visible || document.hidden || dialog.open) return
+  const dt = Math.min(60, now-last)
+  last = now
+  age += dt / 1000
+  const ease = 1 - Math.exp(-dt/240)
+  x += (aimX-x)*ease
+  y += (aimY-y)*ease
+  landscape.style.transform = `translate3d(${x * 6}px,${y * 5}px,0) scale(${1+travel*.32})`
+  draw?.(age, travel, x, -y)
+  frame = requestAnimationFrame(animate)
+}
+function resume() {
+  if (!frame && visible && !motion.matches) frame = requestAnimationFrame(animate)
+}
+addEventListener('pointermove', e => {
+  if (e.pointerType !== 'mouse' || !visible) return
+  aimX = .5 - e.clientX/innerWidth
+  aimY = .5 - e.clientY/innerHeight
+}, { passive: true })
+document.addEventListener('visibilitychange', resume)
+dialog.addEventListener('close', resume)
+
+const reveals = [...document.querySelectorAll('.chapter-copy, .archive-heading, .cover, .relic')]
+function update() {
+  const h = innerHeight
+  const rects = chapters.map(section => section.getBoundingClientRect())
+  const stageHeight = stage.clientHeight
+  const current = Math.max(0, rects.findLastIndex(r => r.top < h*.48))
+  const progress = clamp(scrollY / Math.max(1, document.documentElement.scrollHeight-h))
+  const positions = reveals.map(node => node.getBoundingClientRect().top)
+  header.classList.toggle('scrolled', scrollY > 50)
+  header.style.setProperty('--read',progress)
+  if (active !== current) {
+    nav[active]?.removeAttribute('aria-current')
+    active = current
+    nav[current].setAttribute('aria-current','location')
+  }
+  visible = rects[1].top > 0
+  const reduce = motion.matches
+  // The hero stays pinned while the real next chapter moves through
+  // the aperture. Its outer section still participates in native scrolling.
+  const view = Math.min(stageHeight, h)
+  const remaining = Math.max(0, rects[1].top)
+  travel = reduce ? 0 : clamp(1 - remaining/view)
+  const reveal = smooth((travel-.29)/.68)
+  const fade = smooth(travel*2.35)
+  lead.style.opacity = 1-fade
+  lead.style.pointerEvents = fade > .8 ? 'none' : ''
+  lead.style.transform = 'translate3d(0,' + (-92*travel) + 'px,0) scale(' + (1-.08*travel) + ')'
+  foot.style.opacity = 1-smooth(travel*4.8)
+  foot.style.pointerEvents = travel > .16 ? 'none' : ''
+  landscape.style.opacity = 1-smooth(travel*1.6)*.68
+  embers.hidden = reduce
+  if (reduce) landscape.style.transform = ''
+  if (visible && !reduce && draw === undefined) {
+    try { draw = atmosphere(embers) } catch { draw = null }
+  }
+  const radius = Math.hypot(innerWidth,view)*.51*reveal
+  const gap = Math.min(innerWidth,view)*.28
+  const size = 2.45*radius + gap*(1.9-.85*reveal)
+  dial.style.opacity = smooth(travel*5-.26)*.96
+  dial.style.top = (stageHeight-view/2)+'px'
+  dial.style.width = size+'px'
+  dial.style.transform = 'translate(-50%,-50%) scale(' + (.15+smooth(travel*3.4)*.85) + ') rotate(' + (travel*158) + 'deg)'
+  dial.style.visibility = travel > 0 && travel < 1 ? 'visible' : 'hidden'
+  const inPortal = !reduce && remaining > 0
+  tavernScene.style.transform = inPortal ? 'translate3d(0,' + (-remaining) + 'px,0)' : ''
+  tavernScene.style.clipPath = inPortal ? 'circle(' + radius + 'px at 50% ' + view/2 + 'px)' : ''
+  tavern.style.transform = reduce ? '' : 'scale(' + (1.21-.16*reveal) + ') translateY(' + Math.max(-4,Math.min(4,-rects[1].top/h*7)) + '%)'
+  for (const [i,node] of reveals.entries()) {
+    const delay = Math.max(0, covers.indexOf(node)) * (innerWidth > 960 ? .055 : 0)
+    const t = reduce ? 1 : node === tavernCopy ? smooth((travel-.46)/.37) : smooth((1.02-positions[i]/h-delay)/.36)
+    node.style.opacity = .12+.88*t
+    // Individual transforms keep pointer tilt independent of scroll.
+    node.style.translate = t < 1 ? `0 ${32*(1-t)}px` : ''
+    if (node.classList.contains('cover')) node.style.rotate = t < 1 ? `x ${(1-t)*-18}deg` : ''
+  }
+  orbit.style.setProperty('--angle', (reduce ? 0 : rects[3].top/h*78)+'deg')
+  resume()
+}
+
+let pending = false
+function requestUpdate() {
+  if (pending) return
+  pending = true
+  requestAnimationFrame(() => { pending = false; update() })
+}
+addEventListener('scroll', requestUpdate, { passive: true })
+addEventListener('resize', requestUpdate)
+motion.addEventListener('change', requestUpdate)
+new ResizeObserver(requestUpdate).observe(document.body)
+document.fonts.ready.then(requestUpdate)
+update()

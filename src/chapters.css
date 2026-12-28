@@ -1,0 +1,81 @@
+.chapter { position: relative; isolation: isolate; padding: 110px var(--gutter); overflow: clip }
+.chapter h2 { font-size: clamp(62px,5.7vw,118px); line-height: .96; letter-spacing: -.05em; margin: 30px 0 0 -.03em }
+.chapter-copy { width: 42%; max-width: 650px }
+.chapter-copy em { display: block }
+.chapter-copy p { font-size: clamp(16px,1.12vw,21px); max-width: 48ch; text-wrap: pretty; color: #c6ccca }
+.chapter-copy p + p { margin-top: 16px }
+.tavern, .fate { display: flex; align-items: center; min-height: max(750px, 104svh) }
+.tavern { justify-content: flex-end; background: #070e10 }
+.roll { min-width: 193px }
+.inn-visual { position: absolute; inset: 0 24% 0 0; z-index: -1; overflow: hidden }
+.inn-visual img { width: 100%; height: 100%; object-fit: cover; object-position: 30% 50% }
+.inn-visual::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  background: linear-gradient(180deg,var(--ink),transparent 25%, transparent 62%,var(--ink)), linear-gradient(90deg, transparent 40%,#070e1052 52%,#070e10 79%);
+}
+.text-link { width: max-content; gap: 12px; color: var(--gold); padding-block: 10px; transition: color .25s }
+.text-link:hover { color: white }
+.text-link svg { width: 23px; transition: transform .4s var(--ease) }
+.text-link:hover svg { transform: translateX(5px) }
+.archive { padding-block: clamp(92px, 11svh, 150px); background: linear-gradient(#080e10,transparent 30%,transparent 80%,#080e10),radial-gradient(ellipse at 40% 40%, #183032, #081011 80%) }
+.archive-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; margin-bottom: 48px }
+.covers { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(15px,2vw,40px); perspective: 1300px }
+.cover {
+  display: flex;
+  align-items: flex-end;
+  position: relative;
+  aspect-ratio: .705;
+  min-height: 425px;
+  width: 100%;
+  isolation: isolate;
+  overflow: hidden;
+  background: #11191a;
+  box-shadow: 0 15px 40px #02050760;
+  transform: translateY(var(--up,0)) rotateX(var(--x,0deg)) rotateY(var(--y,0deg));
+  transition: transform .55s var(--ease);
+}
+.cover:hover { --up: -6px }
+.cover img, .cover::after, .cover::before { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; object-fit: cover }
+.cover img { transition: transform 1.2s var(--ease) }
+.cover:hover img { transform: scale(1.065) }
+.cover::before { content: ''; z-index: -1; background: linear-gradient(transparent 25%, #04090b36 40%, #04090beb 78%, #04090b 100%), radial-gradient(circle at var(--light-x,50%) var(--light-y,0%),#fce5b32e,transparent 45%) }
+.cover::after { content: ''; inset: 9px; width: auto; height: auto; z-index: 1; pointer-events: none; border: 1px solid var(--line); transition: border-color .4s }
+.cover:hover::after { border-color: var(--gold) }
+.story { padding: clamp(22px,2.3vw,54px); width: 100% }
+.story .eyebrow { font-size: clamp(9px,.68vw,13px); letter-spacing: .18em }
+h3 { font-size: clamp(32px, 2.8vw, 58px); letter-spacing: -.04em; line-height: 1.01; margin-top: 14px; text-wrap: balance }
+.story p { font-size: clamp(13px, .96vw, 18px); line-height: 1.65; color: #cdd1ce; margin: 18px 0 22px; text-wrap: pretty }
+.watch { gap: 8px; color: var(--gold); font-size: 10px }
+.watch svg { width: 15px; height: 15px }
+.library { margin: 42px auto 0 }
+.fate { position: relative; min-height: max(710px, 90svh); justify-content: space-between; background: radial-gradient(ellipse at 72% 45%,#152a2b 0%,transparent 49%) }
+.fate::before { content: ''; position: absolute; inset: 0; opacity: .14; background: linear-gradient(var(--ink),transparent 33%,#080e107d 85%,var(--ink)),url('/art/hero.webp') center right/cover; z-index: -1 }
+.fate .chapter-copy { width: 47% }
+.fate .chapter-copy em { display: inline }
+.outcome { min-height: 5.2em }
+.outcome strong { color: var(--gold) }
+.relic { position: relative; width: 45%; max-width: 660px; aspect-ratio: 1; display: grid; place-items: center }
+.orbit { position: absolute; inset: 0; border-radius: 50%; border: 1px solid var(--line); background: radial-gradient(#bf913352, #eab5621c 38%, transparent 70%); pointer-events: none; transform: rotate(var(--angle,0deg)) }
+.orbit::before, .orbit::after { content: ''; position: absolute; border-radius: 50% }
+.orbit::before { inset: -3%; background: repeating-conic-gradient(#f4c57292 0deg .45deg, transparent .45deg 5deg),repeating-conic-gradient(#f4c572bc 0 .9deg, transparent .9deg 30deg); mask-image: radial-gradient(closest-side, transparent 95%, #111 95% 100%, transparent 100%) }
+.orbit::after { inset: 5%; border: 1px dashed #e6c28361; outline: 1px solid #e6c28335; outline-offset: -9px }
+#die { position: relative; width: 88%; aspect-ratio: 1 }
+#die:empty { background: url('/sigil.svg') center/65% no-repeat }
+footer { border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 46px var(--edge); background: #060b0d }
+footer .brand { font-size: 32px }
+.channels { gap: 34px }
+.channels a, .top-link { font-size: 11px; color: #cfd2cd; transition: color .35s }
+.top-link { gap: 12px }
+.top-link svg { color: var(--gold); transform: rotate(-90deg) }
+dialog { width: min(94vw, 110svh, 1080px); max-width: none; padding: clamp(15px,2vw,32px); background: #0c1516; color: var(--ivory); border: 1px solid var(--line) }
+dialog[open] { animation: emerge .45s var(--ease) both }
+dialog::backdrop { background: #000a; backdrop-filter: blur(12px) }
+.film-header { display: flex; justify-content: space-between; align-items: center }
+.film-header h3 { margin-top: 4px }
+.close { flex: 0 0 42px; height: 42px; line-height: 1; font-size: 28px; color: var(--gold); border: 1px solid var(--line); border-radius: 50% }
+.close:hover { color: var(--ink); background: var(--gold) }
+.screen { width: 100%; background: #030607; aspect-ratio: 16/9; margin: 26px auto 12px }
+.screen iframe { display: block; width: 100%; height: 100%; border: none }
+dialog .text-link { margin: 0 auto }
