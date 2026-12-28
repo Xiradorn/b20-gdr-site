@@ -1,3 +1,7 @@
+import { tales } from './tales.js'
+import { mountGallery } from './gallery.js'
+import { mountWorlds } from './worlds.js'
+import { makeRavens } from './ravens.js'
 import { atmosphere } from './atmosphere.js'
 import { makeDial } from './dial.js'
 
@@ -7,7 +11,7 @@ const header = find('.masthead')
 const toggle = find('.menu')
 const nav = [...document.querySelectorAll('nav a')]
 const chapters = nav.map(a => find(a.hash))
-const fate = chapters[3]
+const fate = find('#destino')
 const tavernScene = find('.tavern')
 const tavernCopy = find('.tavern .chapter-copy')
 
@@ -17,7 +21,10 @@ function showMenu(open) {
   toggle.setAttribute('aria-label', open ? 'Chiudi il menu' : 'Apri il menu')
 }
 
-toggle.addEventListener('click', () => showMenu(!header.classList.contains('open')))
+toggle.addEventListener('click', event => {
+  showMenu(!header.classList.contains('open'))
+  if (!event.detail && header.classList.contains('open')) nav[0].focus({ preventScroll: true })
+})
 document.addEventListener('click', e => {
   if (!toggle.contains(e.target) && header.classList.contains('open')) showMenu(false)
 })
@@ -35,50 +42,64 @@ matchMedia('(max-width: 960px)').addEventListener('change', () => showMenu(false
 // No third-party player or tracking request is made before a visitor picks a film.
 const dialog = find('#cinema')
 const screen = find('.screen')
-for (const link of document.querySelectorAll('[data-video]')) {
-  link.addEventListener('click', e => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !dialog.showModal || location.protocol === 'file:') return
-    e.preventDefault()
-    const { video, title, type } = link.dataset
-    const name = title || link.querySelector('h3').textContent
-    find('#film-title').textContent = name
-    find('#cinema .eyebrow').textContent = type || link.querySelector('.eyebrow').textContent
-    find('#cinema a').href = link.href
-    const frame = document.createElement('iframe')
-    frame.title = name
-    frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'
-    frame.referrerPolicy = 'strict-origin-when-cross-origin'
-    frame.src = 'https://www.youtube-nocookie.com/embed/' + video + '?autoplay=1&rel=0'
-    screen.replaceChildren(frame)
-    dialog.showModal()
+const library = find('#library')
+mountWorlds(motion, chooseWorld)
+mountGallery(motion)
+document.addEventListener('click', e => {
+  const link = e.target.closest('a[data-video]')
+  if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !dialog.showModal || location.protocol === 'file:') return
+  e.preventDefault()
+  const { video, title, type } = link.dataset
+  find('#film-title').textContent = title
+  find('#cinema .eyebrow').textContent = type
+  find('#cinema a').href = link.href
+  const frame = document.createElement('iframe')
+  frame.title = title
+  frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'
+  frame.referrerPolicy = 'strict-origin-when-cross-origin'
+  frame.src = 'https://www.youtube-nocookie.com/embed/' + video + '?autoplay=1&rel=0'
+  screen.replaceChildren(frame)
+  dialog.showModal()
+})
+for (const modal of [dialog,library]) {
+  modal.querySelector('.close').addEventListener('click', () => modal.close())
+  modal.addEventListener('click', event => {
+    if (event.target !== modal) return
+    const { left, right, top, bottom } = modal.getBoundingClientRect()
+    if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) modal.close()
   })
 }
-find('.close').addEventListener('click', () => dialog.close())
-dialog.addEventListener('click', event => {
-  if (event.target !== dialog) return
-  const { left, right, top, bottom } = dialog.getBoundingClientRect()
-  if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) dialog.close()
-})
 dialog.addEventListener('close', () => screen.replaceChildren())
 
-const endings = [
-  'Un colpo di tosse. Il drago starnutisce e incenerisce il tuo mantello. Almeno ora avete rotto il ghiaccio.',
-  'La tua voce trema. Il drago ti chiede di tornare con il tributo più raro del regno, una barzelletta che non conosca già.',
-  'Il drago accetta la tregua, ma vuole qualcosa in cambio. Dovrai passare la notte a fare la guardia al suo tesoro.',
-  'Il drago abbassa il muso e ti lascia passare. Prima di ripartire, ti sussurra la parola che apre le porte della cittadella.',
-  'Il drago china il capo. Salti in sella e insieme sorvolate la cittadella. Questa volta la leggenda parlerà di voi due.',
-]
+let tale = tales.dnd
 const roll = find('.roll')
 const result = find('.outcome')
+function chooseWorld(game) {
+  fate.style.setProperty('--accent',game.color)
+  find('.realm span').textContent = game.name
+  if (tale === tales[game.id]) return
+  tale = tales[game.id]
+  const intro = document.createElement('p')
+  intro.textContent = tale.opening
+  result.replaceChildren(intro)
+  roll.firstChild.textContent = 'Tira il dado '
+  mount?.then(die => die.reset?.())
+}
+
 function showResult(number) {
   const title = document.createElement('strong')
   const description = document.createElement('p')
   title.textContent = number === 20 ? '20 naturale! ' : number === 1 ? '1 naturale! ' : 'Hai fatto ' + number + '. '
   const index = number === 1 ? 0 : number <= 7 ? 1 : number <= 13 ? 2 : number < 20 ? 3 : 4
-  description.append(title, endings[index])
+  description.append(title, tale.endings[index])
   result.replaceChildren(description)
   roll.firstChild.textContent = 'Tira ancora '
   if (!motion.matches) {
+    const ring = find('.orbit')
+    ring.animate([
+      { opacity: 1, scale: 1 }, { opacity: .8, scale: 1.09, filter: 'brightness(2)' },
+      { opacity: 1, scale: 1 },
+    ], { duration: 720, easing: 'ease-out' })
     description.animate([{ opacity: 0, transform: 'translateY(12px)' },{ opacity: 1, transform: 'none' }], { duration: 540, easing: 'ease-out' })
   }
 }
@@ -102,10 +123,11 @@ const smooth = t => clamp(t) ** 2 * (3 - 2 * clamp(t))
 const stage = find('.hero-stage')
 const lead = find('.lead')
 const landscape = find('.landscape')
+const fly = makeRavens(landscape)
 const embers = find('#embers')
 const foot = find('.footline')
 const tavern = find('.inn-visual img')
-const orbit = find('.orbit')
+const relic = find('.relic')
 const covers = [...document.querySelectorAll('.cover')]
 const dial = makeDial()
 stage.append(dial)
@@ -143,7 +165,7 @@ let active = -1, travel = 0, visible = false, draw, frame = 0
 let x = 0, y = 0, aimX = 0, aimY = 0, last = 0, age = 0
 function animate(now) {
   frame = 0
-  if (motion.matches || !visible || document.hidden || dialog.open) return
+  if (motion.matches || !visible || document.hidden || dialog.open || library.open) return
   const dt = Math.min(60, now-last)
   last = now
   age += dt / 1000
@@ -152,6 +174,7 @@ function animate(now) {
   y += (aimY-y)*ease
   landscape.style.transform = `translate3d(${x * 6}px,${y * 5}px,0) scale(${1+travel*.32})`
   draw?.(age, travel, x, -y)
+  fly(age, travel)
   frame = requestAnimationFrame(animate)
 }
 function resume() {
@@ -164,8 +187,9 @@ addEventListener('pointermove', e => {
 }, { passive: true })
 document.addEventListener('visibilitychange', resume)
 dialog.addEventListener('close', resume)
+library.addEventListener('close', resume)
 
-const reveals = [...document.querySelectorAll('.chapter-copy, .archive-heading, .cover, .relic')]
+const reveals = [...document.querySelectorAll('.chapter-copy, .archive-heading, .relic')]
 function update() {
   const h = innerHeight
   const rects = chapters.map(section => section.getBoundingClientRect())
@@ -196,7 +220,10 @@ function update() {
   foot.style.pointerEvents = travel > .16 ? 'none' : ''
   landscape.style.opacity = 1-smooth(travel*1.6)*.68
   embers.hidden = reduce
-  if (reduce) landscape.style.transform = ''
+  if (reduce) {
+    landscape.style.transform = ''
+    fly(0, 1)
+  }
   if (visible && !reduce && draw === undefined) {
     try { draw = atmosphere(embers) } catch { draw = null }
   }
@@ -208,19 +235,19 @@ function update() {
   dial.style.width = size+'px'
   dial.style.transform = 'translate(-50%,-50%) scale(' + (.15+smooth(travel*3.4)*.85) + ') rotate(' + (travel*158) + 'deg)'
   dial.style.visibility = travel > 0 && travel < 1 ? 'visible' : 'hidden'
+  dial.style.setProperty('--gears', (-travel*310)+'deg')
   const inPortal = !reduce && remaining > 0
   tavernScene.style.transform = inPortal ? 'translate3d(0,' + (-remaining) + 'px,0)' : ''
   tavernScene.style.clipPath = inPortal ? 'circle(' + radius + 'px at 50% ' + view/2 + 'px)' : ''
   tavern.style.transform = reduce ? '' : 'scale(' + (1.21-.16*reveal) + ') translateY(' + Math.max(-4,Math.min(4,-rects[1].top/h*7)) + '%)'
   for (const [i,node] of reveals.entries()) {
-    const delay = Math.max(0, covers.indexOf(node)) * (innerWidth > 960 ? .055 : 0)
-    const t = reduce ? 1 : node === tavernCopy ? smooth((travel-.46)/.37) : smooth((1.02-positions[i]/h-delay)/.36)
+    const t = reduce ? 1 : node === tavernCopy ? smooth((travel-.46)/.37) : smooth((1.02-positions[i]/h)/.36)
     node.style.opacity = .12+.88*t
     // Individual transforms keep pointer tilt independent of scroll.
     node.style.translate = t < 1 ? `0 ${32*(1-t)}px` : ''
-    if (node.classList.contains('cover')) node.style.rotate = t < 1 ? `x ${(1-t)*-18}deg` : ''
   }
-  orbit.style.setProperty('--angle', (reduce ? 0 : rects[3].top/h*78)+'deg')
+  relic.classList.toggle('onstage',rects.at(-1).top < h)
+  relic.style.setProperty('--angle', (reduce ? 0 : rects.at(-1).top/h*78)+'deg')
   resume()
 }
 

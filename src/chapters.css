@@ -21,7 +21,6 @@
 .text-link:hover svg { transform: translateX(5px) }
 .archive { padding-block: clamp(92px, 11svh, 150px); background: linear-gradient(#080e10,transparent 30%,transparent 80%,#080e10),radial-gradient(ellipse at 40% 40%, #183032, #081011 80%) }
 .archive-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; margin-bottom: 48px }
-.covers { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(15px,2vw,40px); perspective: 1300px }
 .cover {
   display: flex;
   align-items: flex-end;
@@ -36,20 +35,16 @@
   transform: translateY(var(--up,0)) rotateX(var(--x,0deg)) rotateY(var(--y,0deg));
   transition: transform .55s var(--ease);
 }
-.cover:hover { --up: -6px }
-.cover img, .cover::after, .cover::before { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; object-fit: cover }
-.cover img { transition: transform 1.2s var(--ease) }
-.cover:hover img { transform: scale(1.065) }
+.cover::after, .cover::before { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; object-fit: cover }
 .cover::before { content: ''; z-index: -1; background: linear-gradient(transparent 25%, #04090b36 40%, #04090beb 78%, #04090b 100%), radial-gradient(circle at var(--light-x,50%) var(--light-y,0%),#fce5b32e,transparent 45%) }
 .cover::after { content: ''; inset: 9px; width: auto; height: auto; z-index: 1; pointer-events: none; border: 1px solid var(--line); transition: border-color .4s }
 .cover:hover::after { border-color: var(--gold) }
 .story { padding: clamp(22px,2.3vw,54px); width: 100% }
 .story .eyebrow { font-size: clamp(9px,.68vw,13px); letter-spacing: .18em }
-h3 { font-size: clamp(32px, 2.8vw, 58px); letter-spacing: -.04em; line-height: 1.01; margin-top: 14px; text-wrap: balance }
-.story p { font-size: clamp(13px, .96vw, 18px); line-height: 1.65; color: #cdd1ce; margin: 18px 0 22px; text-wrap: pretty }
+h3, .story-title { font-size: clamp(32px, 2.8vw, 58px); letter-spacing: -.04em; line-height: 1.01; margin-top: 14px; text-wrap: balance }
+.synopsis { display: block; font-size: clamp(13px, .96vw, 18px); line-height: 1.65; color: #cdd1ce; margin: 18px 0 22px; text-wrap: pretty }
 .watch { gap: 8px; color: var(--gold); font-size: 10px }
 .watch svg { width: 15px; height: 15px }
-.library { margin: 42px auto 0 }
 .fate { position: relative; min-height: max(710px, 90svh); justify-content: space-between; background: radial-gradient(ellipse at 72% 45%,#152a2b 0%,transparent 49%) }
 .fate::before { content: ''; position: absolute; inset: 0; opacity: .14; background: linear-gradient(var(--ink),transparent 33%,#080e107d 85%,var(--ink)),url('/art/hero.webp') center right/cover; z-index: -1 }
 .fate .chapter-copy { width: 47% }

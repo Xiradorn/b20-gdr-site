@@ -379,6 +379,13 @@ export async function mountDie(container, onResult) {
   listen(motion, 'change', requestFrame)
   return {
     roll,
+    reset() {
+      spin = drag = result = null
+      canvas.setAttribute('aria-label', 'Tira il dado a venti facce')
+      canvas.style.cursor = 'grab'
+      updateEntrance()
+      requestFrame()
+    },
     destroy() {
       if (destroyed) return
       destroyed = true

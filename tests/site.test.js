@@ -1,3 +1,5 @@
+import { tales } from '../src/tales.js'
+import { series } from '../src/catalog.js'
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
@@ -70,22 +72,117 @@ test('Il portale segue lo scorrimento. Il film si chiude con Esc', async t => {
   await p.waitForFunction(() => scrollY === 0)
 })
 
-test('Navigazione mobile e replay con movimento ridotto', async t => {
+test('Menu mobile, raccolte e copertine singole con movimento ridotto', async t => {
   const p = await open(t, 390, 844, { reduced: true })
   assert.equal(await p.locator('#embers').isVisible(), false)
   await p.locator('.menu').click()
   await p.locator('nav a[href="#giocate"]').click()
   assert.equal(await p.locator('.menu').getAttribute('aria-expanded'), 'false')
-  for (const link of await p.locator('.cover').all()) {
-    await link.click()
-    assert.equal(await p.locator('#cinema a').getAttribute('href'), await link.getAttribute('href'))
-    await p.locator('.close').click()
-    await p.locator('iframe').waitFor({ state: 'detached' })
-  }
-  for (const width of [320,360,760,820,1024,1440,1920]) {
+  assert.equal(await p.locator('.cover').count(), series.length)
+  await p.locator('.cover').first().click()
+  assert.equal(await p.locator('#library-title').textContent(), series[0].title)
+  assert.deepEqual(await p.locator('.episode').evaluateAll(rows => rows.map(r => r.dataset.video)),
+    series[0].episodes.map(e => e.id))
+  await p.locator('.view-all').click()
+  assert.equal(await p.locator('.episode').count(), 47)
+  await p.locator('#library .close').click()
+  await p.locator('.turns .next').click()
+  await p.waitForFunction(() => document.querySelector('.shelf-count').textContent === '2 / 16')
+  const single = p.locator('.cover[data-series="grimvale"]')
+  await single.click()
+  assert.equal(await p.locator('#cinema a').getAttribute('href'), await single.getAttribute('href'))
+  await p.locator('#cinema .close').click()
+  await p.locator('iframe').waitFor({ state: 'detached' })
+  for (const width of [320,360,760,820,961,1024,1440,1920]) {
     await p.setViewportSize({width,height:800})
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), width)
   }
+})
+
+test('Archivio completo, filtri, ricerca, ordinamento e ritorno dal lettore', async t => {
+  const p = await open(t, 1366, 768, { reduced: true })
+  await p.locator('.browse').click()
+  const rows = p.locator('.episode')
+  const ids = series.flatMap(story => story.episodes.map(episode => episode.id))
+  assert.equal(new Set(ids).size, 47)
+  assert.deepEqual(await rows.evaluateAll(nodes => nodes.map(n => n.dataset.video).sort()), ids.sort())
+  for (const [kind,count] of [['gdr',40],['gameplay',6],['film',1],['all',47]]) {
+    await p.locator('[data-kind=' + kind + ']').click()
+    assert.equal(await rows.count(), count)
+  }
+  await p.locator('.sort').click()
+  const dates = await rows.locator('time').evaluateAll(items => items.map(el => el.dateTime))
+  assert.deepEqual(dates, dates.toSorted())
+  const search = p.getByRole('searchbox')
+  await search.fill('eredita')
+  assert.equal(await rows.count(), 3)
+  await search.fill('QualcosaCheNonEsiste')
+  await p.locator('.no-results').click()
+  assert.equal(await rows.count(), 47)
+  await search.fill('27 dic 2026 grimaldello')
+  assert.equal(await rows.count(), 1)
+  await rows.click()
+  assert.match(await p.locator('iframe').getAttribute('src'), /embed\/XsunJrvQNzg/)
+  assert.equal(await p.locator('#cinema a').getAttribute('href'), await rows.getAttribute('href'))
+  await p.keyboard.press('Escape')
+  await p.locator('iframe').waitFor({ state: 'detached' })
+  assert.equal(await p.locator('#library').isVisible(), true)
+  assert.equal(await rows.count(), 1)
+  await p.keyboard.press('Escape')
+  await p.locator('#library').waitFor({ state: 'hidden' })
+})
+
+test('Telegram e strumenti dedicati ai sei giochi di B20', async t => {
+  const p = await open(t, 390, 844, { reduced: true })
+  assert.equal(await p.locator('a[href*="discord"]').count(), 0)
+  assert.equal(await p.locator('a[href="https://telegram.me/+_pBK8nBBIWlhOGRk"]').count(), 4)
+  assert.equal(await p.getByRole('tab').count(), 6)
+  const tools = { vampire: 'mappa', werewolf: 'gruppo', hunter: 'gruppo',
+    dishonored: 'master', cyberpunk: 'master', dnd: 'point-buy' }
+  for (const [game,special] of Object.entries(tools)) {
+    const tab = p.locator('#game-' + game)
+    await tab.click()
+    assert.equal(await tab.getAttribute('aria-selected'), 'true')
+    assert.equal(await p.locator('#game-tools').getAttribute('aria-labelledby'), 'game-' + game)
+    const base = 'https://b20gdr.xiradorn.it/' + game + '/'
+    assert.deepEqual(await p.locator('.tool-links a').evaluateAll(links => links.map(l => l.href)),
+      [base + 'scheda/',base + special + '/',base + (game === 'dnd' ? 'dadi/' : '')])
+    assert.ok(await p.locator('#game-tools').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight+1))
+  }
+  assert.equal(await p.locator('.realm span').textContent(), 'Dungeons & Dragons')
+  await p.keyboard.press('ArrowRight')
+  assert.equal(await p.locator('[role=tab]:focus').getAttribute('id'), 'game-vampire')
+  await p.keyboard.press('ArrowDown')
+  assert.equal(await p.locator('[role=tab]:focus').getAttribute('id'), 'game-dishonored')
+})
+
+test('Le scelte al tavolo cambiano la storia e il risultato del dado', async t => {
+  const p = await open(t, 1366, 800, { reduced: true, webgl: false })
+  for (const [id,tale] of Object.entries(tales)) {
+    const tab = p.locator('#game-' + id)
+    await tab.click()
+    await p.locator('.ending-link').click()
+    assert.equal(await p.locator('.realm span').textContent(), await tab.textContent().then(txt => txt.trim()))
+    assert.equal(await p.locator('.outcome').innerText(), tale.opening)
+    assert.equal(tale.endings.length, 5)
+    await p.locator('.roll').click()
+    await p.locator('.outcome strong').waitFor()
+    const result = await p.locator('.outcome').textContent()
+    assert.ok(tale.endings.some(ending => result.endsWith(ending)))
+    await p.locator('.realm').click()
+    assert.equal(new URL(p.url()).hash, '#giochi')
+  }
+})
+
+test('Il menu da tastiera è raggiungibile anche in orizzontale', async t => {
+  const p = await open(t, 812, 320, { reduced: true })
+  await p.locator('.menu').press('Enter')
+  assert.equal(await p.locator('nav :focus').getAttribute('href'), '#inizio')
+  for (let i=0; i<4; i++) await p.keyboard.press('Tab')
+  assert.equal(await p.locator('nav :focus').getAttribute('href'), '#destino')
+  assert.ok(await p.locator('nav :focus').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight+1))
+  await p.keyboard.press('Escape')
+  assert.ok(await p.locator('.menu:focus').count())
 })
 
 for (const webgl of [true,false]) {

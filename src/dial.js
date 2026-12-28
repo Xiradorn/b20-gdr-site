@@ -15,7 +15,7 @@ export function makeDial() {
   }).join('')
   ring.innerHTML = `<g stroke="currentColor" fill="none" stroke-width="1">
     ${[288,279,259,245,197,158,150,106].map(radius => '<circle r="' + radius + '"/>').join('')}
-    ${marks}
+    <g class="gears">${marks}</g>
     <path d="M0 -197 171 99H-171Z M0 197 171 -99H-171Z"/>
     <path d="M0 -150 130 -75V75L0 150 -130 75V-75Z M0 -150 130 75H-130Z M0 150 130 -75H-130Z"/>
     <circle r="82" stroke-dasharray="2 7"/>

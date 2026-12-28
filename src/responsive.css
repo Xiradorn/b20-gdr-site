@@ -34,7 +34,7 @@
   .menu[aria-expanded=true] span:first-child { transform: translateY(4.25px) rotate(45deg) }
   .menu[aria-expanded=true] span:last-child { transform: translateY(-4.25px) rotate(-45deg) }
   .masthead.open { background: #070d0e }
-  nav { position: absolute; inset: 100% 0 auto; display: none; flex-direction: column; gap: 6px; background: #070d0efc; border-bottom: 1px solid var(--line); padding: 18px 0 32px; box-shadow: 0 35px 75px #03060773 }
+  nav { position: absolute; inset: 100% 0 auto; max-height: calc(100dvh - 78px); overflow-y: auto; justify-content: start; display: none; flex-direction: column; gap: 6px; background: #070d0efc; border-bottom: 1px solid var(--line); padding: 18px 0 32px; box-shadow: 0 35px 75px #03060773 }
   .open nav { display: flex; animation: emerge .35s var(--ease) both }
   nav a { min-width: 66%; text-align: center; padding-block: 18px }
   .chapter h2 { font-size: 56px }
@@ -42,12 +42,10 @@
   .gold { min-height: 54px; padding-inline: 21px }
   .actions { gap: 22px }
   .actions .button, .play-link { font-size: 11px }
-  .covers { grid-template-columns: 1fr; gap: 26px }
   .cover { min-height: 395px; aspect-ratio: auto }
-  .cover img { object-position: center 32% }
   .story { padding: 34px }
-  .story p { font-size: 15px; max-width: 46ch }
-  .story h3 { font-size: 40px }
+  .synopsis { font-size: 15px; max-width: 46ch }
+  .story-title { font-size: 40px }
   .channels { gap: 20px }
   .socials { gap: 7px }
   .tavern, .fate { min-height: 90svh }
@@ -105,9 +103,8 @@
   .archive-heading { display: grid }
   .cover { min-height: 425px; aspect-ratio: .78 }
   .story { padding: 28px }
-  .story h3 { font-size: 36px }
-  .story p { font-size: 14px; line-height: 1.5; margin: 14px 0 18px }
-  .library { margin-top: 24px }
+  .story-title { font-size: 36px }
+  .synopsis { font-size: 14px; line-height: 1.5; margin: 14px 0 18px }
   .relic { width: min(76vw,370px); order: -1; margin: 0 auto 34px }
   .outcome { min-height: 84px }
   footer { padding-block: 32px; display: grid; grid-template-columns: auto auto; row-gap: 22px }

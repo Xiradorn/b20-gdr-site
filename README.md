@@ -1,6 +1,6 @@
 # B20 GDR
 
-Un drago, una taverna e un dado a venti facce. Il sito presenta la [community B20](https://www.twitch.tv/b20gdr) attraverso quattro capitoli. Un portale segue lo scorrimento e accompagna chi legge dalla scena iniziale al tavolo di gioco. Le copertine aprono le registrazioni sul [canale YouTube](https://www.youtube.com/@b20-gdr). Nel finale il lancio del dado decide come si conclude l’incontro con il drago.
+Un drago, una taverna e sei mondi da esplorare. Il sito presenta la [community B20](https://www.twitch.tv/b20gdr) in cinque capitoli. Un portale accompagna chi legge dalla scena iniziale al tavolo di gioco. Si può scegliere un personaggio, preparare una sessione, rivedere le avventure del [canale YouTube](https://www.youtube.com/@b20-gdr) e affidare al dado il finale della propria storia.
 
 ![Il drago e il viandante](public/art/hero.webp)
 
@@ -26,12 +26,18 @@ Per creare una copia autonoma apribile con un doppio clic usa `npm run build:sta
 
 ## Contenuti
 
-- In `index.html` si aggiornano testi, profili social, [calendario delle dirette](https://www.twitch.tv/b20gdr/schedule) e inviti a [Discord](https://discord.gg/mCkHk3qazp) e [Telegram](https://telegram.me/+_pBK8nBBIWlhOGRk).
-- Per sostituire una giocata, aggiorna il link della copertina, il suo attributo `data-video`, l’immagine, il titolo e la sinossi. Il lettore YouTube viene caricato al clic. Il collegamento diretto resta disponibile nel riquadro del video.
-- `src/main.js` coordina le scene, la navigazione e le cinque possibili conclusioni narrative del lancio.
-- `src/atmosphere.js` genera nebbia e braci. `src/dial.js` disegna l’astrolabio del portale.
+- In `index.html` si aggiornano i testi, i profili social, il [calendario delle dirette](https://www.twitch.tv/b20gdr/schedule) e l’[invito al gruppo Telegram](https://telegram.me/+_pBK8nBBIWlhOGRk).
+- `src/worlds.js` presenta i sei giochi di [B20GDR Tools](https://b20gdr.xiradorn.it/). Vampire, Werewolf, Hunter, Dishonored, Cyberpunk RED e Dungeons & Dragons hanno ciascuno un ritratto, un collegamento alla scheda, uno al tiradadi e uno a una funzione specifica.
+- `src/tales.js` raccoglie i sei racconti originali. Selezionando un gioco cambia la scena nel capitolo finale. Chi arriva direttamente al dado incontra il drago. Il D20 di B20 sceglie fra cinque possibili esiti narrativi per ogni mondo. Per i tiri di gioco si usano i regolamenti e i tiradadi del portale.
+- `src/main.js` coordina le scene, la navigazione e il lettore. `src/atmosphere.js` genera la nebbia e le braci, `src/ravens.js` anima il volo dei corvi e `src/dial.js` disegna l’astrolabio del portale.
 - `src/die.js` costruisce il D20. Le texture sono generate in locale. Il dado accetta trascinamento, clic, Invio e barra spaziatrice. Senza WebGL il disegno usa Canvas 2D.
 - `public/art/` contiene le illustrazioni WebP. I [prompt delle illustrazioni](docs/illustrazioni.md) documentano la direzione artistica. Il simbolo vettoriale del sito si trova in `public/sigil.svg`.
+
+## Archivio video
+
+Al 28 dicembre 2026 il catalogo raccoglie tutti i 47 video pubblici della [playlist dei caricamenti di B20](https://www.youtube.com/playlist?list=UUq9k55wotX360jYIPsFn0LQ), suddivisi in 40 giocate, 6 gameplay e un film. Le 16 copertine si sfogliano con le frecce o con il tocco. Le raccolte si aprono in ordine cronologico. Da “Tutti i video” puoi filtrare per categoria, ordinare per data e cercare per avventura o episodio. Il lettore YouTube si carica solo quando si sceglie un video e offre anche il collegamento esterno.
+
+Il catalogo è statico e si aggiorna manualmente. Per aggiungere una nuova sessione, inserisci in `src/catalog.js` un elemento in `episodes` con ID YouTube, titolo, data in formato `YYYY-MM-DD` e durata. Per una nuova serie aggiungi una voce con uno `slug` univoco e un tipo tra `gdr`, `gameplay` e `film`. Associa la copertina in `src/library.css`. Se usi un trittico, indica pannello e ritaglio anche in `src/gallery.js`. Aggiorna i conteggi attesi in `tests/site.test.js`, ricompila e pubblica la nuova build.
 
 ## Verifiche
 
@@ -40,7 +46,7 @@ npx playwright install chromium
 npm test
 ```
 
-I test compilano la versione pubblicabile e la caricano in Chromium senza richieste a servizi esterni. Coprono l’apertura del portale, il menu mobile, la chiusura del lettore, la preferenza di movimento ridotto e il risultato del dado con WebGL e Canvas 2D. Il lettore remoto è simulato. Per usare un eseguibile Chromium già disponibile puoi indicarne il percorso nella variabile `CHROMIUM_PATH`.
+I test compilano la versione pubblicabile e la caricano in Chromium senza richieste a servizi esterni. Coprono l’apertura del portale, il menu mobile e da tastiera, l’archivio, i filtri, la chiusura del lettore, i collegamenti ai giochi, il movimento ridotto, le sei storie e il risultato del dado con WebGL e Canvas 2D. Il lettore remoto è simulato. Per usare un eseguibile Chromium già disponibile puoi indicarne il percorso nella variabile `CHROMIUM_PATH`.
 
 ## Risorse di terze parti
 

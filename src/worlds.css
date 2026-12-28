@@ -1,0 +1,220 @@
+/* The triptychs share a single source per three illustrations. Each viewport
+   crops one panel with a slight overscan to conceal the adjoining paintings. */
+.art-set { position: absolute; inset: 0; overflow: hidden; container-type: size; pointer-events: none }
+.art-set::before {
+  content: '';
+  position: absolute;
+  width: max(100%,75cqh);
+  aspect-ratio: 3/4;
+  top: 34%; left: 50%;
+  translate: -50% -34%;
+  background: var(--sheet) var(--column,50%) center/306% 102% no-repeat;
+  transition: scale .9s var(--ease);
+}
+.crop-0 { --column: .49% }
+.crop-2 { --column: 99.51% }
+.sheet-notte { --sheet: url('/art/notte.webp') }
+.sheet-mondi { --sheet: url('/art/mondi.webp') }
+.gears { transform: rotate(var(--gears,0deg)) }
+.masthead .join svg { width: 16px; height: 16px }
+.fate .actions { flex-wrap: wrap; gap: 16px 26px }
+
+.tools .ending-link { color: var(--accent); margin: 4px 0 -7px; padding-block: 12px; font-size: 10px; min-height: 44px }
+.tools .ending-link:hover { color: white }
+.ending-link svg { rotate: 90deg; width: 18px }
+.realm {
+  margin-top: 24px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  color: var(--gold);
+  font-size: 12px;
+}
+.realm span { font-size: 15px; font-weight: bold; color: var(--accent,var(--ivory)); margin-right: 6px; padding-right: 14px; border-right: 1px solid var(--line) }
+.realm svg { width: 16px; rotate: -90deg; transition: translate .35s var(--ease) }
+.realm:hover { color: white }
+.realm:hover svg { translate: 0 -3px }
+.fate .outcome p { margin-top: 8px }
+.fate .outcome strong { color: var(--accent,var(--gold)) }
+.fate .orbit {
+  background: radial-gradient(color-mix(in srgb,var(--accent,#bf9133) 34%,transparent),
+    color-mix(in srgb,var(--accent,#eab562) 15%,transparent) 42%,transparent 71%);
+}
+.fate .orbit::after { border-color: color-mix(in srgb,var(--accent,var(--gold)) 52%,transparent) }
+.relic::before {
+  content: '';
+  position: absolute;
+  inset: -14%;
+  background: conic-gradient(from -.12turn,transparent 11%,var(--accent,#fff4c0),transparent 14% 56%,var(--accent,#fbd092),transparent 63%);
+  opacity: .42;
+  mask-image: radial-gradient(closest-side, transparent 53%,black 74%,transparent 85%);
+  transform: rotate(var(--angle,0deg));
+  pointer-events: none;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .relic::before { animation: orbit-light 16s linear infinite; animation-play-state: paused }
+  .relic.onstage::before { animation-play-state: running }
+  @keyframes orbit-light { to { rotate: 1turn } }
+}
+
+.tools {
+  --accent: #f5796f;
+  background: radial-gradient(ellipse at 38% 55%, #142222, transparent 70%);
+  padding-top: clamp(80px,7vw,135px);
+  padding-bottom: 60px;
+}
+.tools::before {
+  content: '';
+  position: absolute;
+  inset: 36% 0 0;
+  pointer-events: none;
+  z-index: -1;
+  background: radial-gradient(ellipse at center, var(--accent),transparent 68%);
+  opacity: .09;
+}
+.directory { display: flex; align-items: center; position: relative; min-height: 29vw; padding-bottom: 35px }
+.tools .chapter-copy { width: 54%; max-width: none }
+.tools .chapter-copy p { max-width: 46ch; text-wrap: pretty; margin-top: 21px }
+.tools h2 { margin-top: 24px; font-size: clamp(48px,5.25vw,100px) }
+.tools .chapter-copy em { display: inline }
+.tools .actions { margin-top: 26px; gap: 12px 30px; flex-wrap: wrap }
+.tools .gold { min-height: 50px; font-size: 11px; padding: 14px 22px }
+.tools .text-link { font-size: 11px }
+.atlas {
+  position: absolute;
+  z-index: -1;
+  right: -6%;
+  width: 56%;
+  top: 46%;
+  translate: 0 -50%;
+  mask-image: radial-gradient(ellipse at 51% 47%, #000 21%, #000d 56%, transparent 76%),
+    linear-gradient(transparent, black 7%, black 91%, transparent);
+  mask-composite: intersect;
+  transform-origin: 50% 70%;
+}
+.atlas img { width: 100%; height: auto }
+.atlas canvas { position: absolute; inset: 0; width: 100%; height: 100%; mix-blend-mode: screen }
+.worlds {
+  display: grid;
+  grid-template-columns: repeat(6,minmax(0,1fr));
+  gap: clamp(10px,1vw,22px);
+  perspective: 1300px;
+  padding-top: 26px;
+}
+.worlds button {
+  position: relative;
+  aspect-ratio: .74;
+  isolation: isolate;
+  width: 100%;
+  display: grid;
+  align-items: end;
+  padding: 0 7px clamp(13px,1.35vw,25px);
+  background: #0e1719;
+  box-shadow: 0 8px 18px #0005;
+  transition: translate .4s var(--ease), box-shadow .6s;
+}
+.worlds button::before, .worlds button::after { content: ''; position: absolute; z-index: 1; pointer-events: none }
+.worlds button::before { inset: 5px; border: 1px solid #e4c2835e; transition: border-color .3s }
+.worlds button::after {
+  width: 9px; height: 9px; left: 50%; bottom: -3px;
+  background: var(--tone);
+  box-shadow: 0 0 14px var(--tone);
+  border: 2px solid #071112;
+  transform: translateX(-50%) rotate(45deg) scale(0);
+  transition: transform .42s var(--ease);
+}
+.worlds button:is([aria-selected=true],:hover,:focus-visible) {
+  translate: 0 -9px;
+  box-shadow: 0 0 0 1px var(--tone),0 0 22px color-mix(in srgb,var(--tone) 22%,transparent);
+}
+.worlds button:is([aria-selected=true],:hover)::before { border-color: var(--tone) }
+.worlds button[aria-selected=true]::after { transform: translateX(-50%) rotate(45deg) scale(1) }
+.worlds .art-set { z-index: -1; filter: saturate(.77); transition: filter .4s }
+.worlds button:is([aria-selected=true],:hover) .art-set { filter: none }
+.worlds button:is([aria-selected=true],:hover) .art-set::before { scale: 1.08 }
+.worlds .art-set::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg,transparent 37%,#0206083b 52%,#030607fa 100%) }
+.world-name { font: 700 clamp(12px,1.09vw,21px)/1.2 Cinzel,Georgia,serif; color: var(--ivory); text-wrap: balance; text-shadow: 0 2px 6px #000 }
+.game-tools {
+  scroll-margin-bottom: 24px;
+  display: grid;
+  grid-template-columns: 1fr minmax(222px,30%);
+  align-items: center;
+  gap: 5%;
+  margin-top: clamp(24px, 2.7vw, 46px);
+  border-block: 1px solid var(--line);
+  padding: 18px 0;
+}
+.game-tools h3 { margin: 0; font-size: clamp(31px,2.85vw,58px); display: flex; gap: 10px 24px; align-items: baseline; flex-wrap: wrap }
+.game-tools h3 span { font: 700 clamp(10px,.78vw,14px)/1.4 Manrope,sans-serif; text-transform: uppercase; letter-spacing: .16em; color: var(--accent) }
+.game-tools p { font-size: clamp(14px,1.06vw,19px); color: #cdd1ce; max-width: 62ch; margin-top: 12px; line-height: 1.7 }
+.tool-links a { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 4px; font-size: clamp(13px,1.02vw,17px); transition: color .25s }
+.tool-links a+a { border-top: 1px solid #f7ebd423 }
+.tool-links a:hover { color: var(--accent) }
+.tool-links svg { width: 21px; height: 17px; color: var(--gold); transform: rotate(-35deg); transition: transform .35s var(--ease) }
+.tool-links a:hover svg { transform: translate(3px,-3px) rotate(-35deg); color: var(--accent) }
+
+@media (prefers-reduced-motion:no-preference) {
+  .worlds button { transform-origin: center bottom }
+  .worlds.onstage button { animation: deal .85s var(--ease) backwards }
+  .worlds button:nth-child(2) { animation-delay: 65ms }
+  .worlds button:nth-child(3) { animation-delay: 130ms }
+  .worlds button:nth-child(4) { animation-delay: 195ms }
+  .worlds button:nth-child(5) { animation-delay: 260ms }
+  .worlds button:nth-child(6) { animation-delay: 325ms }
+  .atlas.onstage { animation: conjure 1.3s var(--ease) backwards }
+  @keyframes deal {
+    from { opacity: 0; transform: translate3d(-15px,34px,-50px) rotateY(-46deg) rotateX(-15deg) }
+    to { opacity: 1; transform: none }
+  }
+  @keyframes conjure {
+    from { opacity: .15; transform: perspective(800px) translate3d(0,38px,-120px) rotateX(18deg) }
+    to { opacity: 1; transform: none }
+  }
+}
+@media (prefers-reduced-motion: reduce) { .atlas canvas { display: none } }
+@media (min-width:961px) and (max-width:1180px) {
+  .masthead nav { gap: 21px }
+  .masthead nav a { letter-spacing: .1em; font-size: 11px }
+  .masthead .join { font-size: 10px; padding-inline: 16px }
+}
+@media (max-width: 960px) {
+  .tools .chapter-copy { width: 57% }
+  .tools .chapter-copy p { font-size: 15px }
+  .tools .actions { gap: 10px 18px }
+  .tools .gold { padding-inline: 17px; font-size: 10px }
+  .tools .text-link { font-size: 10px }
+  .worlds { gap: 9px }
+  .world-name { font-size: 11px }
+  .game-tools h3 span { display: block; width: 100% }
+  .tools { padding-bottom: 36px }
+}
+@media (max-width: 760px) {
+  .directory { flex-direction: column-reverse; gap: 0; padding-bottom: 10px }
+  .tools .chapter-copy { width: 100% }
+  .atlas { position: relative; top: auto; right: auto; translate: 0; width: min(105vw,540px); margin-block: -40px -6vw }
+  .tools .actions { gap: 8px 16px; margin-top: 20px }
+  .tools .actions .button { padding-inline: 13px; font-size: 9px }
+  .tools .chapter-copy p { margin-top: 14px }
+  .tools h2 { font-size: clamp(40px,10.6vw,65px); margin-top: 16px }
+  .worlds { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px 9px }
+  .worlds button { padding-bottom: 12px; aspect-ratio: .79 }
+  .world-name { font-size: clamp(10px,2.85vw,17px) }
+  .worlds button:is([aria-selected=true],:hover,:focus-visible) { translate: 0 -4px }
+  .game-tools { grid-template-columns: 1fr; gap: 12px; margin-top: 20px; padding-bottom: 8px }
+  .game-tools h3 { font-size: 32px }
+  .game-tools p { margin-top: 8px }
+  .tool-links a { min-height: 44px }
+  .masthead .join svg { width: 14px; height: 14px }
+  .fate .actions { gap: 10px 16px }
+  .channels a { font-size: 9px }
+  .masthead nav { max-height: calc(100dvh - 66px) }
+  .realm { margin-top: 10px; font-size: 11px }
+  .realm span { font-size: 13px; margin-right: 2px; padding-right: 10px }
+}
+@media (max-width: 400px) {
+  .tools .actions { gap: 4px 11px }
+  .tools .text-link { letter-spacing: .07em }
+  .fate .actions .text-link { letter-spacing: .07em; font-size: 9px }
+}
