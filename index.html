@@ -90,13 +90,9 @@
     // Start before the main module loads. A broken or delayed module must never block the page.
     (() => {
       const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-      if ((location.hash && location.hash !== '#inizio') || reduced.matches) return
-      try {
-        if (sessionStorage.getItem('b20:intro')) return
-        sessionStorage.setItem('b20:intro', '1')
-      } catch {
-        if (performance.getEntriesByType('navigation')[0]?.type === 'reload') return
-      }
+      const navigation = performance.getEntriesByType('navigation')[0]?.type
+      const chapter = location.hash && location.hash !== '#inizio'
+      if (reduced.matches || navigation === 'back_forward' || (chapter && navigation !== 'reload')) return
       const intro = document.getElementById('prologue')
       const controller = new AbortController()
       const options = {signal:controller.signal, passive:true}
@@ -104,9 +100,10 @@
         intro.remove()
         controller.abort()
       }
-      const deadline = setTimeout(dismiss, 4500)
+      const deadline = setTimeout(dismiss, 5500)
       controller.signal.addEventListener('abort', () => clearTimeout(deadline))
-      for (const name of ['keydown','pointerdown','wheel','scroll','pagehide','hashchange']) {
+      // A reload can restore scroll position automatically. Skip only on user input or navigation.
+      for (const name of ['keydown','pointerdown','wheel','pagehide','hashchange']) {
         window.addEventListener(name, dismiss, options)
       }
       reduced.addEventListener('change', dismiss, options)

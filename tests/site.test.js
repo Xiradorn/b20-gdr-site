@@ -63,19 +63,24 @@ async function open(t, width, height, { reduced = false, webgl = true, hasTouch 
   return page
 }
 
-test('Il primo accesso accende i sei mondi e poi lascia il posto alla scena iniziale', async t => {
+test('L’astrolabio accende i sei mondi e riparte a ogni ricarica', async t => {
   const page = await open(t, 1366, 768, { webgl:false, duringIntro:true })
   const intro = page.locator('#prologue')
   await intro.locator('.omen canvas').waitFor({state:'visible'})
   assert.equal(await intro.locator('.insignia > g').count(), 6)
   assert.equal(await page.locator('.masthead').isVisible(), false)
   assert.equal(await page.locator('.masthead .brand canvas').count(), 0)
+  const timing = await intro.locator('.insignia > g:last-child').evaluate(el =>
+    el.getAnimations()[0].effect.getComputedTiming())
+  assert.equal(timing.endTime, 2800)
   await page.locator('#prologue.leaving').waitFor({state:'visible'})
   await intro.waitFor({state:'detached'})
   assert.equal(await page.locator('.masthead').isVisible(), true)
   assert.equal(await page.locator('#headline').isVisible(), true)
   await page.reload()
-  assert.equal(await intro.count(), 0)
+  await intro.locator('.omen canvas').waitFor({state:'visible'})
+  await page.keyboard.press('Escape')
+  await intro.waitFor({state:'detached'})
 })
 
 test('Anteprima locale, un tocco salta il prologo senza attivare i link sottostanti', async t => {
@@ -88,8 +93,14 @@ test('Anteprima locale, un tocco salta il prologo senza attivare i link sottosta
   await intro.waitFor({state:'detached'})
   assert.equal(await page.locator('dialog[open]').count(), 0)
   assert.equal(page.context().pages().length, 1)
+  await page.evaluate(() => scrollTo({top:innerHeight*3,behavior:'instant'}))
   await page.reload()
-  assert.equal(await intro.count(), 0)
+  await intro.locator('.omen canvas').waitFor({state:'visible'})
+  await page.waitForFunction(() => scrollY > innerHeight)
+  await intro.waitFor({state:'visible'})
+  await page.touchscreen.tap(160,280)
+  await intro.waitFor({state:'detached'})
+  assert.ok(await page.evaluate(() => scrollY > innerHeight))
 })
 
 test('Il prologo rispetta la riduzione del movimento e i link ai capitoli', async t => {
@@ -99,14 +110,17 @@ test('Il prologo rispetta la riduzione del movimento e i link ai capitoli', asyn
   await page.emulateMedia({reducedMotion:'reduce'})
   await intro.waitFor({state:'detached'})
   assert.equal(await page.locator('.brand canvas').count(), 0)
-  await page.evaluate(() => sessionStorage.clear())
   await page.reload()
   assert.equal(await intro.count(), 0)
   await page.emulateMedia({reducedMotion:'no-preference'})
-  await page.evaluate(() => sessionStorage.clear())
   await page.goto(site + '/?chapter=1#giocate')
   assert.equal(await intro.count(), 0)
   await page.waitForFunction(() => scrollY > innerHeight)
+  await page.reload()
+  await intro.locator('.omen canvas').waitFor({state:'visible'})
+  await page.mouse.wheel(0, 100)
+  await intro.waitFor({state:'detached'})
+  assert.equal(new URL(page.url()).hash, '#giocate')
 })
 
 test('Il portale segue lo scorrimento. Il film si chiude con Esc', async t => {

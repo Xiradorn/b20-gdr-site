@@ -2,7 +2,7 @@ import { makeSealPainter } from './brand.js'
 
 // The small canvas shares the logo's icosahedron. Only the rings keep moving
 // after the die has landed, even on a slow connection.
-function castDie(holder, orbit) {
+function castDie(holder, orbit, landing) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 384
   const ctx = canvas.getContext('2d')
@@ -13,7 +13,7 @@ function castDie(holder, orbit) {
   let frame
   function spin() {
     // Use the same timeline as the first visible frame of the compass.
-    const t = Math.min(1, (orbit.currentTime || 0)/1200)
+    const t = Math.min(1, (orbit.currentTime || 0)/landing)
     const turn = t*t*(3-2*t)
     ctx.clearRect(-38.4,-38.4,76.8,76.8)
     paint(turn*Math.PI*2)
@@ -46,7 +46,8 @@ export async function playIntro() {
   try {
     const orbit = intro.querySelector('.orbit-spark').getAnimations()[0]
     const last = intro.querySelector('.insignia > g:last-child').getAnimations()[0]
-    stop = castDie(intro.querySelector('.omen'), orbit)
+    // Land on 20 as the sixth emblem lights up.
+    stop = castDie(intro.querySelector('.omen'), orbit, last.effect.getTiming().delay)
     kindle(intro.querySelector('.constellation'))
 
     // Let the six emblems light up while the first scene decodes. The inline

@@ -1,4 +1,4 @@
-/* One short prologue per tab. The dragon behind the veil is the actual hero. */
+/* The dragon behind the veil is the actual hero. */
 #prologue:not([hidden]) {
   --dial-size: min(390px, 47svh, 84vw);
   position: fixed;
@@ -14,6 +14,7 @@
     radial-gradient(ellipse at 50% 43%, #0c2026 1%, #061317f7 32%, #061113ca 62%, #040a0df9 100%),
     linear-gradient(90deg, #020b0e88, #090e0e36);
 }
+#prologue:has(~ .masthead.scrolled) { background-color: var(--ink) }
 #prologue::before, #prologue::after {
   content: '';
   position: absolute;
@@ -37,27 +38,28 @@
 #prologue:not([hidden],.leaving) ~ main .hero *::before { animation-play-state: paused }
 .invocation { display: grid; justify-items: center; position: relative; margin-bottom: 3svh }
 .astrolabe {
+  --step: .42s;
   position: relative;
   width: var(--dial-size);
   aspect-ratio: 1;
   display: grid;
   place-items: center;
   background: radial-gradient(closest-side, #061114 30%, #cd86293b 38%, transparent 54%, #b3833510 80%, transparent 100%);
-  animation: assemble .78s cubic-bezier(.17,.79,.24,1) both;
+  animation: assemble 1.08s cubic-bezier(.17,.79,.24,1) both;
 }
 .astrolabe > svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; overflow: visible }
-.astrolabe .star-map { animation: align-stars 1.52s cubic-bezier(.15,.55,.31,1) both }
+.astrolabe .star-map { animation: align-stars 2.7s cubic-bezier(.15,.55,.31,1) both }
 .graduations { animation: revolve 22s linear infinite reverse }
-.orbit-spark { filter: drop-shadow(0 0 4px #ffae46); animation: revolve 1.44s linear infinite }
+.orbit-spark { filter: drop-shadow(0 0 4px #ffae46); animation: revolve calc(6 * var(--step)) linear infinite }
 .insignia > g {
   color: #9c8057;
-  animation: inscribe .4s ease-out both;
+  animation: inscribe .7s ease-out both;
 }
-.insignia > g:nth-child(2) { animation-delay: .24s }
-.insignia > g:nth-child(3) { animation-delay: .48s }
-.insignia > g:nth-child(4) { animation-delay: .72s }
-.insignia > g:nth-child(5) { animation-delay: .96s }
-.insignia > g:nth-child(6) { animation-delay: 1.2s }
+.insignia > g:nth-child(2) { animation-delay: calc(1 * var(--step)) }
+.insignia > g:nth-child(3) { animation-delay: calc(2 * var(--step)) }
+.insignia > g:nth-child(4) { animation-delay: calc(3 * var(--step)) }
+.insignia > g:nth-child(5) { animation-delay: calc(4 * var(--step)) }
+.insignia > g:nth-child(6) { animation-delay: calc(5 * var(--step)) }
 .omen { position: relative; width: 39%; aspect-ratio: 1; display: grid; place-items: center }
 .omen img { width: 72%; height: auto }
 .omen canvas { width: 100%; height: 100% }
@@ -72,7 +74,7 @@
   background: radial-gradient(closest-side, #ffae4277, transparent 65%),
     radial-gradient(ellipse closest-side, #fff 10%, #ffdb7d 25%, transparent 80%) center / 100% 5% no-repeat,
     radial-gradient(ellipse closest-side, #fff 10%, #ffdb7d 25%, transparent 80%) center / 2% 100% no-repeat;
-  animation: crown .77s 1.01s ease-out both;
+  animation: crown 1s calc(5 * var(--step) - .23s) ease-out both;
 }
 .prologue-title {
   display: flex;
@@ -81,7 +83,7 @@
   font: 700 clamp(38px, min(9.2svh, 14vw), 86px)/1 Cinzel, Georgia, serif;
   letter-spacing: -.05em;
   margin-top: .22em;
-  animation: summon-name .85s .1s var(--ease) both;
+  animation: summon-name 1s .21s var(--ease) both;
 }
 .prologue-title span {
   color: #ffe2a2;
@@ -89,7 +91,7 @@
   background-size: 260% 100%;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  animation: gild 1.45s .2s ease-in-out both;
+  animation: gild 2.3s .42s ease-in-out both;
 }
 .prologue-title i { width: 1.1em; height: 1px; background: linear-gradient(90deg, transparent,#d6a86a); position: relative }
 .prologue-title i:last-child { transform: rotate(180deg) }
@@ -109,7 +111,7 @@
   text-transform: uppercase;
   color: #f0dfc2;
   margin-top: 1.1em;
-  animation: summon-name .8s .33s var(--ease) both;
+  animation: summon-name 1s .55s var(--ease) both;
 }
 .prologue-motto b { color: #e5b55d; padding-inline: .5em }
 .constellation, .constellation i { position: absolute; pointer-events: none }
