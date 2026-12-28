@@ -21,7 +21,22 @@ function smooth(a,b,t) {
   return u*u*(3-2*u)
 }
 
-function die(ctx, angle, edges) {
+// Rasterize the numeral once per roll. During the spin only its projection changes.
+function makeNumeral() {
+  const numeral = document.createElement('canvas')
+  numeral.width = 96
+  numeral.height = 64
+  const ink = numeral.getContext('2d')
+  if (!ink) return null
+  ink.scale(4,4)
+  ink.fillStyle = '#fff2bd'
+  ink.textAlign = 'center'
+  ink.font = '700 13px Cinzel, Georgia, serif'
+  ink.fillText('20',12,12)
+  return numeral
+}
+
+function die(ctx, angle, edges, numeral) {
   const tilt = -.78 * Math.sin(angle/2)
   const c = Math.cos(angle), s = Math.sin(angle)
   const ct = Math.cos(tilt), st = Math.sin(tilt)
@@ -54,15 +69,12 @@ function die(ctx, angle, edges) {
   // Project the gold numeral onto the landing face, including its tilt.
   const [a,b,d] = points
   const depth = (a[2]+b[2]+d[2])/3
-  if (depth > .15) {
+  if (numeral && depth > .15) {
     ctx.transform((b[0]-d[0])/33, (b[1]-d[1])/33,
       (b[0]+d[0]-2*a[0])/57, (b[1]+d[1]-2*a[1])/57,
       (a[0]+b[0]+d[0])/3, (a[1]+b[1]+d[1])/3)
-    ctx.fillStyle = '#fff2bd'
-    ctx.textAlign = 'center'
     ctx.globalAlpha *= smooth(.4, 1, ctx.globalAlpha)
-    ctx.font = '700 13px Cinzel, Georgia, serif'
-    ctx.fillText('20',0,6)
+    ctx.drawImage(numeral,-12,-6,24,16)
   }
   ctx.restore()
 }
@@ -115,6 +127,7 @@ export function mountBrand(motion) {
       canvas.height = 360
       const ctx = canvas.getContext('2d')
       if (!ctx) return
+      const numeral = makeNumeral()
       seal.append(canvas)
       link.classList.add('rolling')
       ctx.setTransform(2.5,0,0,2.5,160,180)
@@ -136,7 +149,7 @@ export function mountBrand(motion) {
           ctx.translate(0, -6*lift)
           ctx.scale(1+lift*.13,1+lift*.13)
           ctx.globalAlpha = mix
-          die(ctx,turn*tau,edges)
+          die(ctx,turn*tau,edges,numeral)
           ctx.restore()
         }
         icon.style.opacity = 1-smooth(.25,1,mix)
