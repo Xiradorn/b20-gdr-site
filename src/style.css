@@ -39,6 +39,7 @@ img, canvas { display: block }
 .brand-seal { position: relative; width: 1.15em; margin-bottom: .07em; flex: none; letter-spacing: normal; pointer-events: none }
 .brand-seal img { width: 100%; height: auto }
 .brand-seal canvas { position: absolute; width: 200%; height: 200%; inset: -50%; pointer-events: none }
+.brand:not(.rolling) .brand-seal canvas { visibility: hidden }
 .brand-name { pointer-events: none }
 .masthead {
   position: fixed;
@@ -133,12 +134,12 @@ nav a[aria-current]::after { opacity: 1 }
   width: max(100%, 177.69svh, 1102px);
   height: auto;
   aspect-ratio: 1672 / 941;
-  right: min(0px, (100% - 177.69svh) * .17, (100% - 1102px) * .17);
+  right: min(0px, (100% - 177.69svh) * .42, (100% - 1102px) * .42);
   top: 50%;
   z-index: -4;
   translate: 0 -50%;
   transform-origin: 71% 53%;
-  scale: 1.02;
+  scale: 1.03;
   will-change: transform;
 }
 .painting { width: 100%; height: auto }

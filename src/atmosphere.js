@@ -40,6 +40,7 @@ void main() {
   color = vec4(mix(vec3(.32,.43,.46),vec3(.86,.76,.62),uv.x),weight);
   if (pulse > 0.) {
     vec4 flame = breathe(uv);
+    flame.a *= 1.-smoothstep(.1,.30,travel);
     float base = weight*(1.-flame.a);
     color.a = base + flame.a;
     color.rgb = (color.rgb*base + flame.rgb*flame.a) / max(.001,color.a);
@@ -61,20 +62,20 @@ void main() {
 ${cinders}
   float health = fract(time*(.035 + .038*hash(10.21*i)) + phase);
   float depth = mix(1.1,4.,hash(4.32*i));
-  float z = depth - travel*.91 - health*.24;
-  float j = phase*24. + time*.73;
+  float z = max(.26,depth - travel*.91 - health*.24);
+  float j = phase*24. + time*1.07;
   vec2 pos = vec2((hash(i*1.27)-.5)*2.5, (health-.52)*2.7);
   float angle = .62 + .5*sin(j*.64);
-  pos.x += .095*sin(j) + .15*health;
+  pos.x += .112*sin(j) + .21*health + .07*cos(phase*11.+time*.69);
   pos.y += .034*cos(j);
   pos *= depth;
-  pos += vec2(.22*.2, -.12)*travel + wind * .12;
+  pos += vec2(.22*.2, -.12)*travel + wind * .22;
   pos.x /= max(.75,aspect*.67);
   gl_Position = vec4(pos.x,pos.y,0.,z);
   velocity = vec2(cos(angle),sin(angle));
-  gl_PointSize = min(95., (2.+pow(hash(i*17.82),4.)*12.)*scale / z);
+  gl_PointSize = min(95., (2.+pow(hash(i*17.82),5.)*19.)*scale / z);
   shine = smoothstep(.01,.27,health)*(1.-smoothstep(.76,1.,health))
-    *(.60+.40*sin(j*3.4)) * min(1.,1.95/z);
+    *(.72+.28*sin(j*3.4)) * min(1.,1.95/z);
 }`
 
 const particleFragment = `#version 300 es
@@ -86,7 +87,7 @@ void main() {
   vec2 p = gl_PointCoord-vec2(.5);
   vec2 q = vec2(dot(p,velocity),dot(p,vec2(-velocity.y,velocity.x)));
   float d = length(q*vec2(2.35,.86));
-  float core = 1.-smoothstep(.045,.31,d);
+  float core = 1.-smoothstep(.045,.33,d);
   float halo = .26*max(0.,1.-length(p)*2.);
   color = vec4(1.,.26+.32*core,.045+.17*core,(core+halo)*shine);
 }`
@@ -118,9 +119,10 @@ export function atmosphere(canvas) {
   function resize() {
     // Limit fill rate regardless of high-DPI screens.
     const { clientWidth: w, clientHeight: h } = canvas
-    const ratio = Math.min(1.25, devicePixelRatio, Math.sqrt(1400000 / Math.max(1,w*h)))
-    canvas.width = Math.round(w * ratio)
-    canvas.height = Math.round(h * ratio)
+    const ratio = Math.min(w < 760 ? 1 : 1.25, devicePixelRatio, Math.sqrt(1400000 / Math.max(1,w*h)))
+    const width = Math.round(w*ratio), height = Math.round(h*ratio)
+    if (canvas.width !== width) canvas.width = width
+    if (canvas.height !== height) canvas.height = height
     gl.viewport(0,0,canvas.width,canvas.height)
     count = Math.min(475,Math.round(w*.27))
     factor = Math.min(1.55,h/670)*ratio
@@ -153,7 +155,7 @@ export function atmosphere(canvas) {
         gl.uniform2f(pass.wind,x,y)
         gl.uniform1f(pass.scale,factor)
         gl.drawArrays(gl.POINTS,0,count)
-        if (pulse > 0) gl.drawArrays(gl.POINTS,500,78)
+        if (pulse > 0) gl.drawArrays(gl.POINTS,500,116)
       }
     }
   }

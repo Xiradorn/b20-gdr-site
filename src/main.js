@@ -4,6 +4,7 @@ import { mountVoyage } from './voyage.js'
 import { tales } from './tales.js'
 import { mountGallery } from './gallery.js'
 import { mountWorlds } from './worlds.js'
+import { makeWard } from './ward.js'
 import { makeRavens } from './ravens.js'
 import { atmosphere } from './atmosphere.js'
 import { makeDial, makeHalo } from './dial.js'
@@ -131,6 +132,7 @@ const stage = find('.hero-stage')
 const lead = find('.lead')
 const landscape = find('.landscape')
 const fly = makeRavens(landscape)
+const cast = makeWard(landscape)
 const embers = find('#embers')
 const foot = find('.footline')
 const tavern = find('.inn-frame')
@@ -179,15 +181,33 @@ let active = -1, travel = 0, visible = false, draw, frame = 0
 let target = 0, follow = 0, view = 0, stageHeight = 0, screenWidth = 0, offset = 0
 let dirty = true, realign = true
 let x = 0, y = 0, aimX = 0, aimY = 0, last = 0, age = 0
-let nextBreath = 1.65, nearDragon = false
+let nextBreath = 1.54, nearDragon = false
 const bounds = new Float32Array(4)
+// Measure the unzoomed painting only when the responsive crop changes.
+// Project into the same frame as the camera without layout reads in the draw loop.
+let crop
+function measureCrop() {
+  const saved = landscape.style.transform
+  landscape.style.transform = ''
+  const rect = landscape.getBoundingClientRect()
+  const viewport = stage.getBoundingClientRect()
+  const style = getComputedStyle(landscape)
+  const scale = parseFloat(style.scale) || 1
+  const [ox,oy] = style.transformOrigin.split(' ').map(parseFloat)
+  crop = {
+    x:rect.left-viewport.left, y:rect.top-viewport.top,
+    width:rect.width, height:rect.height, ox:ox*scale, oy:oy*scale, scale,
+  }
+  landscape.style.transform = saved
+}
+
 function approach(e) {
-  if (!visible || motion.matches || travel > .12) return
+  if (loading || !visible || motion.matches || travel > .12 || e.target.closest('a,button')) return
   const scene = landscape.getBoundingClientRect()
   const u = (e.clientX-scene.left)/scene.width
   const v = (e.clientY-scene.top)/scene.height
-  const near = Math.hypot((u-.72)/.098, (v-.364)/.16) < 1
-  if (near && !nearDragon && age > .7 && nextBreath > age) nextBreath = age
+  const near = Math.hypot((u-.72)/.098, (v-.364)/.16) < 1 || Math.hypot((u-.77)/.055,(v-.74)/.1) < 1
+  if (near && (!nearDragon || e.type === 'pointerdown') && age > .7 && nextBreath > age) nextBreath = age
   nearDragon = near
 }
 stage.addEventListener('pointermove',approach,{ passive: true })
@@ -224,19 +244,22 @@ function animate(now) {
   const ease = 1 - Math.exp(-dt/240)
   x += (aimX-x)*ease
   y += (aimY-y)*ease
-  if (age > nextBreath+5) nextBreath = age+5
+  if (age > nextBreath+5) nextBreath = age+6.5
   const pulse = travel > .3 ? 0 : Math.max(0,age-nextBreath)
+  const entrance = 1-smooth(age/3.6)
+  const drift = (1-entrance)*(1-smooth(travel*3))
+  const zoom = 1+.14*entrance+.014*(1+Math.sin(age*.69))*drift+travel*.32
+  const pan = x*20 + 6*drift*Math.sin(age*.55)
+  const lift = y*10 + 3*drift*Math.sin(age*.87)
   if (pulse && draw) {
-    const scene = landscape.getBoundingClientRect()
-    const viewport = stage.getBoundingClientRect()
-    bounds[0] = (scene.left-viewport.left)/viewport.width
-    bounds[1] = (scene.top-viewport.top)/viewport.height
-    bounds[2] = scene.width/viewport.width
-    bounds[3] = scene.height/viewport.height
+    bounds[0] = (crop.x+(1-zoom)*crop.ox+pan*crop.scale)/screenWidth
+    bounds[1] = (crop.y+(1-zoom)*crop.oy+lift*crop.scale)/stageHeight
+    bounds[2] = crop.width*zoom/screenWidth
+    bounds[3] = crop.height*zoom/stageHeight
   }
-  const push = .112*Math.max(0,1-age/2.6)**3
-  const zoom = 1+push+travel*.32
-  landscape.style.transform = 'translate3d('+x*14+'px,'+y*9+'px,0) scale('+zoom+')'
+  landscape.style.transform = 'translate3d('+pan+'px,'+lift+'px,0) scale('+zoom+')'
+  stage.classList.toggle('casting',pulse>0 && pulse<4.4)
+  cast(pulse,travel,x,!draw)
   draw?.(age, travel, x, -y, pulse, bounds)
   if (rings && !housing.hidden) rings.draw(age,x,y)
   halo.draw(age)
@@ -289,6 +312,7 @@ function measure() {
     realign = true
     stageHeight = height
     screenWidth = width
+    measureCrop()
     stage.closest('.opening').style.setProperty('--stage-height',height+'px')
   }
   view = Math.min(stageHeight,h)
@@ -301,8 +325,10 @@ function measure() {
   visible = !reduce && (offset > 0 || travel < 1)
   stage.parentElement.classList.toggle('in-view',visible)
   embers.hidden = reduce
-  if (reduce) {
-    landscape.style.transform = ''
+  if (reduce) landscape.style.transform = ''
+  if (!visible) {
+    cast(0,1,0,false)
+    stage.classList.remove('casting')
     fly(0,1)
   }
   if (!loading && visible && draw === undefined) {

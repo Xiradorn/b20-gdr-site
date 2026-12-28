@@ -19,12 +19,16 @@
   .shade { background: linear-gradient(#060b0de3,transparent 28%,transparent 68%,#050b0df7),linear-gradient(90deg,#03090cba,#050b0dbe 32%,#060c0e42 60%,transparent 78%) }
 }
 @media (min-width: 761px) and (max-aspect-ratio: 6/5) {
-  .landscape { width: 145%; right: -9%; top: 44% }
+  .landscape { width: 145%; right: -23%; top: 44% }
   .landscape::after { content: ''; position: absolute; inset: -2px; background: linear-gradient(var(--ink),transparent 14%,transparent 70%,var(--ink)) }
   .lead { padding-top: 14vh; margin-left: 6vw }
   .lead p { max-width: 46vw }
   .lead p br { display: none }
   h1 { font-size: 8.5vw }
+}
+@media (min-width: 761px) and (max-width: 1000px) {
+  .lead p { max-width: 42vw; text-wrap: balance }
+  .lead p br { display: none }
 }
 @media (max-width: 960px) {
   .masthead, .masthead.scrolled { display: flex; padding-inline: var(--edge); height: 78px; gap: 24px }
@@ -142,7 +146,7 @@
   .hero-stage { align-items: center }
   .shade { background: linear-gradient(90deg, #060c0eea, #060c0ecc 38%, transparent 76%), linear-gradient(#060b0dc9, transparent 30%, transparent 65%, #070d0ef7) }
   .hero-stage { min-height: 545px }
-  .landscape { width: max(100%,969px); top: 50%; left: auto; right: min(0px, (100% - 969px)*.21); translate: 0 -50% }
+  .landscape { width: max(100%,969px); top: 50%; left: auto; right: min(0px, (100% - 969px)*.41); translate: 0 -50% }
   .portal .hero { top: min(0px, 100svh - 545px) }
 }
 @media (prefers-reduced-motion: reduce) {

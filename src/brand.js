@@ -127,20 +127,24 @@ export function mountBrand(motion) {
       frame = 0
       icon.style.removeProperty('opacity')
       link.classList.remove('rolling')
-      seal.querySelector('canvas')?.remove()
+      if (motion.matches) seal.querySelector('canvas')?.remove()
     }
 
     function roll() {
       if (frame || !visible || motion.matches || document.hidden || document.querySelector('dialog[open]')) return
-      const canvas = document.createElement('canvas')
-      canvas.width = 320
-      canvas.height = 360
+      // Reuse the surface so the DOM does not reflow during the first fire burst.
+      const canvas = seal.querySelector('canvas') ?? document.createElement('canvas')
       const ctx = canvas.getContext('2d')
       if (!ctx) return
+      if (!canvas.isConnected) {
+        canvas.width = 320
+        canvas.height = 360
+        seal.append(canvas)
+        ctx.setTransform(2.5,0,0,2.5,160,180)
+      }
+      ctx.clearRect(-64,-72,128,144)
       const paintSeal = makeSealPainter(ctx)
-      seal.append(canvas)
       link.classList.add('rolling')
-      ctx.setTransform(2.5,0,0,2.5,160,180)
       const start = performance.now()
       function paint(now) {
         const t = now-start

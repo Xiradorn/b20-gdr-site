@@ -18,7 +18,7 @@ vec4 breathe(vec2 point) {
   float heat = smoothstep(.16,.76,t)*(1.-smoothstep(1.38,2.4,t));
   float ash = smoothstep(.28,1.12,t)*(1.-smoothstep(1.95,3.8,t));
   float y = p.y-444.-.75*x+.0018*u*u;
-  float falloff = 1.-smoothstep(10.,372.,u);
+  float falloff = 1.-smoothstep(120.,410.,u);
   float gust = u / 360.;
   vec2 field = vec2(x,y) * vec2(.020,.034);
   float curl = fbm(field*.62 - vec2(pulse*2.7,-pulse*.79));
@@ -27,9 +27,12 @@ vec4 breathe(vec2 point) {
   float flicker = fbm(field*1.93 - vec2(pulse*8.6,pulse*1.1) - 2.4*n);
   float turbulence = mix(n,flicker,.46);
   float axis = y + (curl-.5)*gust*129. + (turbulence-.5)*gust*61.;
-  float width = 7. + (.24+.084*heat)*u;
+  float width = 8. + (.19+.058*heat)*u;
   float distanceToAxis = abs(axis)/width;
-  float envelope = smoothstep(-8.,7.,x)*falloff;
+  // The advancing plume strikes the inclined ward at (990,520).
+  float beyond = x+.45*(p.y-520.)-172.;
+  float barrier = 1.-smoothstep(-15.,12.,beyond);
+  float envelope = smoothstep(-8.,7.,x)*falloff*barrier;
   float eddy = fbm(field*vec2(1.7,3.8) - vec2(pulse*8.6,pulse*1.1) + vec2(curl, n)*3.);
   float density = max(0., 1.-distanceToAxis + (turbulence-.52)*2.64 + (eddy-.5)*1.78);
   float fuel = heat * envelope * density * (1.-.52*gust)*(.45+.53*flicker);
@@ -46,6 +49,9 @@ vec4 breathe(vec2 point) {
   float pupil = exp(-.047*length(eye));
   float radiance = (.8*ember + .52*pupil)*smoothstep(.0,.48,pulse)*(1.-smoothstep(1.68,2.7,pulse))
     + .46*envelope*exp(-1.2*distanceToAxis)*heat;
+  float impact = smoothstep(1.02,1.53,pulse)*(1.-smoothstep(2.46,3.37,pulse));
+  float strike = length((p-vec2(990.,520.))*vec2(1.2,1.));
+  radiance += (.26+flicker*.32)*exp(-strike*.015)*impact;
   vec3 glow = vec3(1.,.37,.045)*radiance;
   // Source-over blend with the mist pass. Only the bright core is opaque.
   float opacity = min(1.,alpha+.6*radiance);
@@ -56,17 +62,32 @@ vec4 breathe(vec2 point) {
 // The projected cinders leave the tongue of fire and rise into the wind.
 export const cinders = `
   if (gl_VertexID >= 500) {
+    float visibility = 1.-smoothstep(.1,.30,travel);
+    // Rain of sparks escaping the point of impact, with drag and gravity.
+    if (gl_VertexID >= 548) {
+      float t = clamp((pulse-1.11-phase*1.54)/(1.1+hash(i)*.83),0.,1.);
+      float a = hash(i*5.29)*6.283185;
+      float r = (71.+116.*hash(i*1.85))*t*(2.-t);
+      vec2 dir = vec2(cos(a)*.69,sin(a));
+      vec2 p = vec2(990.,520.)+dir*r+vec2(-47.,94.)*t*t;
+      p = landscape.xy + p/vec2(1672.,941.)*landscape.zw;
+      gl_Position = vec4(p.x*2.-1.,1.-p.y*2.,0.,1.);
+      gl_PointSize = (5.+10.*hash(i*3.))*scale;
+      shine = visibility*smoothstep(0.,.04,t)*(1.-smoothstep(.42,.95,t));
+      velocity = normalize(dir*(1.-t)+vec2(-.26,.51)*t);
+      return;
+    }
     float life = (pulse - .56 - 1.36*phase) / (1.45+hash(i)*1.25);
     float t = clamp(life,0.,1.);
     float a = hash(i*5.29);
-    float speed = 180. + 200.*hash(i*1.85);
+    float speed = 121. + 136.*hash(i*1.85);
     float s = speed*t*(2.-t);
     vec2 p = vec2(1162.-s,443.+s*(.32+.5*a)-t*t*(190.+146.*a));
     p.y += 15.*t*sin(23.*t+i);
     p = landscape.xy + p/vec2(1672.,941.)*landscape.zw;
     gl_Position = vec4(p.x*2.-1.,1.-p.y*2.,0.,1.);
     gl_PointSize = (4.+9.*a*a)*scale;
-    shine = smoothstep(0.,.09,t)*(1.-smoothstep(.5,1.,t))*(.7+.3*sin(24.*t+i));
+    shine = visibility*smoothstep(0.,.09,t)*(1.-smoothstep(.5,1.,t))*(.7+.3*sin(24.*t+i));
     velocity = normalize(vec2(.73-2.2*t,1.));
     return;
   }

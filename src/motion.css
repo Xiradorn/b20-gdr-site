@@ -176,3 +176,79 @@ h1.lettered em .ink {
 
   }
 }
+
+/* The shafts follow the painted break in the clouds. They move independently
+   of the lens and stay behind the castle, the spell and the type. */
+.ward { visibility: hidden }
+@media (prefers-reduced-motion:no-preference) {
+  .landscape::before {
+    content: '';
+    position: absolute;
+    top: 11%;
+    left: 36.5%;
+    width: 35%;
+    height: 54%;
+    transform-origin: 60% 30%;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 29% 21% at 60% 30%, #fffcd692, transparent),
+      conic-gradient(from 174deg at 60% 30%, transparent, #ffdb913a 12deg, transparent 17deg,
+        transparent 23deg, #fff4c65e 26deg, #ffde9922 29deg, transparent 34deg,
+        #ffdf9b44 42deg, transparent 44deg, #ffdda533 49deg, transparent 55deg, transparent);
+    mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 44%, transparent 99%);
+    mix-blend-mode: screen;
+    animation: cloud-break 10s ease-in-out infinite alternate;
+  }
+  .landscape .painting { position: relative; z-index: -1 }
+  .dragon-eye::after {
+    content: '';
+    position: absolute;
+    inset: 49% -125%;
+    background: linear-gradient(90deg, transparent, #ffc153 38%, #fff8c4 50%, #ffc153 62%, transparent);
+    rotate: -13deg;
+    scale: 0 1;
+    box-shadow: 0 0 7px #ff8f2f;
+  }
+  .casting .dragon-eye::after { animation: ignite-eye 1.65s both }
+  .casting .blade { animation: ignite-blade 1.35s both }
+  .hero-stage h1 em { position: relative }
+  .hero-stage h1 em::after {
+    content: '';
+    position: absolute;
+    left: 4%;
+    top: 100%;
+    width: 96%;
+    height: .11em;
+    background: linear-gradient(90deg, transparent, #ffcd78 31%, #ffe1aa 68%, #ffd682 85%, transparent);
+    clip-path: polygon(0 100%, 12% 64%, 32% 29%, 61% 7%, 86% 20%, 100% 52%, 70% 41%, 49% 47%, 23% 68%);
+    transform-origin: left center;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .casting h1 em::after { animation: gild-ink 3.2s ease-out both }
+  .hero:not(.in-view) .landscape::before,
+  body:has(dialog[open]) .hero .landscape::before,
+  body:has(dialog[open]) .hero :is(.dragon-eye,h1 em)::after { animation-play-state: paused }
+  @keyframes cloud-break {
+    0% { opacity: .14; transform: rotate(5deg) }
+    38% { opacity: .86 }
+    76% { opacity: .33 }
+    100% { opacity: .7; transform: rotate(-8deg) }
+  }
+  @keyframes ignite-eye {
+    0%,100% { scale: 0 1; opacity: 0 }
+    28% { scale: .88 1; opacity: 1 }
+    63% { scale: .42 1; opacity: .56 }
+  }
+  @keyframes ignite-blade {
+    from { width: 0; opacity: 0 }
+    32% { width: 9%; opacity: 1 }
+    to { width: 5%; opacity: 0 }
+  }
+  @keyframes gild-ink {
+    0% { opacity: 0; transform: scaleX(0) }
+    32% { opacity: .92; transform: scaleX(1) }
+    67% { opacity: .6 }
+    100% { opacity: 0; transform: scaleX(1) }
+  }
+}

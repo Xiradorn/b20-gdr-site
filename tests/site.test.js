@@ -189,7 +189,7 @@ test('Il logo B20 ripete il lancio al passaggio del mouse e con Tab senza sposta
   const logo = page.locator('.masthead .brand')
   const die = logo.locator('canvas')
   const start = await logo.boundingBox()
-  await die.waitFor({state:'detached'})
+  await die.waitFor({state:'hidden'})
   await logo.hover()
   await page.waitForFunction(() => {
     const seal = document.querySelector('.masthead .brand-seal')
@@ -200,7 +200,7 @@ test('Il logo B20 ripete il lancio al passaggio del mouse e con Tab senza sposta
   assert.deepEqual(await logo.boundingBox(), start)
   assert.equal(await logo.locator('.brand-name').evaluate(el => getComputedStyle(el).animationName), 'seal-light')
   await page.emulateMedia({reducedMotion:'reduce'})
-  await die.waitFor({state:'detached'})
+  await die.waitFor({state:'hidden'})
   assert.equal(await logo.locator('img').evaluate(el => getComputedStyle(el).opacity), '1')
   await page.mouse.move(0,0)
   await logo.hover()
@@ -209,14 +209,14 @@ test('Il logo B20 ripete il lancio al passaggio del mouse e con Tab senza sposta
   await page.locator('.skip').focus()
   await page.keyboard.press('Tab')
   await die.waitFor({state:'visible'})
-  await die.waitFor({state:'detached'})
+  await die.waitFor({state:'hidden'})
   assert.deepEqual(await logo.boundingBox(), start)
 })
 
 test('Un tocco sul logo rilancia il D20 anche dal file locale e il footer riporta all’inizio', async t => {
   const page = await open(t, 320, 640, { local:true, hasTouch:true, webgl:false })
   const logo = page.locator('.masthead .brand')
-  await logo.locator('canvas').waitFor({state:'detached'})
+  await logo.locator('canvas').waitFor({state:'hidden'})
   await logo.tap()
   await logo.locator('canvas').waitFor({state:'visible'})
   await page.evaluate(() => scrollTo({top:document.body.scrollHeight,behavior:'instant'}))
@@ -225,7 +225,54 @@ test('Un tocco sul logo rilancia il D20 anche dal file locale e il footer riport
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320)
   await footer.tap()
   await page.waitForFunction(() => location.hash === '#inizio' && scrollY === 0)
-  await footer.locator('canvas').waitFor({state:'detached'})
+  await footer.locator('canvas').waitFor({state:'hidden'})
+})
+
+test('La fiamma segue lo scudo durante lo zoom e si spegne entrando nel portale', async t => {
+  const page = await open(t, 1366, 820, {duringIntro:true})
+  await page.keyboard.press('Escape')
+  const ward = page.locator('.ward')
+  await page.mouse.move(1100, 340)
+  await ward.waitFor({state:'visible'})
+  await page.waitForFunction(() => {
+    const gl = document.querySelector('#embers').getContext('webgl2')
+    const program = gl.getParameter(gl.CURRENT_PROGRAM)
+    return gl.getUniform(program,gl.getUniformLocation(program,'pulse')) > 1.4
+  })
+  // Both renderers must use the current frame's crop, including CSS scale.
+  const error = await page.evaluate(() => {
+    const gl = document.querySelector('#embers').getContext('webgl2')
+    const program = gl.getParameter(gl.CURRENT_PROGRAM)
+    const bounds = gl.getUniform(program,gl.getUniformLocation(program,'landscape'))
+    const rect = document.querySelector('.landscape').getBoundingClientRect()
+    const stage = document.querySelector('.hero-stage').getBoundingClientRect()
+    const expected = [rect.left-stage.left,rect.top-stage.top,rect.width,rect.height]
+    return Math.max(...bounds.map((n,i) => Math.abs(n*(i%2 ? stage.height : stage.width)-expected[i])))
+  })
+  assert.ok(error < 1, 'Fuoco e illustrazione devono coincidere entro un pixel')
+  assert.equal(await page.locator('.hero-stage.casting').count(),1)
+  await page.evaluate(() => scrollTo({top:innerHeight*.45,behavior:'instant'}))
+  await ward.waitFor({state:'hidden'})
+  await page.locator('.threshold').waitFor({state:'visible'})
+})
+
+test('Lo scudo funziona anche senza WebGL e si ferma con il movimento ridotto', async t => {
+  const page = await open(t, 390, 844, {webgl:false,hasTouch:true,duringIntro:true})
+  await page.keyboard.press('Escape')
+  const ward = page.locator('.ward')
+  await ward.waitFor({state:'visible'})
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector('.ward')
+    const x = Math.round(canvas.width*(990-776)/648)
+    const y = Math.round(canvas.height*(520-296)/560)
+    return canvas.getContext('2d').getImageData(x,y,1,1).data[3] > 0
+  })
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await ward.waitFor({state:'hidden'})
+  assert.equal(await page.locator('.hero-stage.casting').count(),0)
+  assert.equal(await page.locator('.landscape').evaluate(node => node.style.transform),'')
+  await page.locator('.play-link').tap()
+  await page.locator('#cinema').waitFor({state:'visible'})
 })
 
 test('Parole, fuoco e portale seguono la preferenza di movimento anche a pagina aperta', async t => {
