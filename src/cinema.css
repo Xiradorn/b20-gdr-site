@@ -22,7 +22,8 @@
 .external { display: flex; align-items: center; gap: 6px }
 .external svg { transform: rotate(-45deg); width: 16px }
 :is(.external,.restart):hover { color: white }
-.screen { min-height: 0; min-width: 0; background: black }
+.screen > [role=status] { position: absolute; inset: 50% 0 auto; color: var(--gold); text-align: center; font-size: 14px }
+.screen { position: relative; min-height: 0; min-width: 0; background: black }
 .film-poster {
   position: relative;
   height: 100%;

@@ -1,7 +1,8 @@
 import { bindDrag } from './drag.js'
 import { series, loadSeries } from './updates.js'
 import { games } from './worlds.js'
-import { progress, timecode, youtubeFrame } from './cinema.js'
+import { progress, timecode } from './cinema.js'
+import { youtubeFrame } from './youtube-player.js'
 
 const by = selector => document.querySelector(selector)
 const formatDate = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })

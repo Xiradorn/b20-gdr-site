@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Player B20</title>
+  <style>
+    html, body, iframe { display: block; width: 100%; height: 100%; margin: 0; border: 0; background: #000 }
+  </style>
+</head>
+<body>
+  <script type="module">
+    import { startPlayer } from './src/youtube-player.js'
+
+    // The local HTML file has an opaque origin. Accept one port from the
+    // embedding window and only pass a validated YouTube ID to the player.
+    function connect(event) {
+      if (parent === window || event.source !== parent || event.origin !== 'null') return
+      const { video, title, start } = event.data || {}
+      const port = event.ports[0]
+      if (!port || typeof video !== 'string' || !/^[\w-]{11}$/.test(video) ||
+          typeof title !== 'string' || !Number.isSafeInteger(start) || start < 0) return
+      window.removeEventListener('message', connect)
+      const player = startPlayer(document.body, { video, title, start }, message => port.postMessage(message))
+      port.onmessage = ({ data }) => {
+        if (data === 'restart') player.restart()
+      }
+      port.postMessage({ type: 'mounted' })
+    }
+    window.addEventListener('message', connect)
+  </script>
+</body>
+</html>

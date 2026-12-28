@@ -1,3 +1,5 @@
+import { playerFrame, startPlayer } from './youtube-player.js'
+
 const storageKey = 'b20:visione:v1'
 const records = new Map()
 try {
@@ -26,43 +28,46 @@ function save(id, point) {
   } catch { /* Keep the current session in memory. */ }
 }
 
-let pending
-function playerApi() {
-  if (window.YT?.Player) return Promise.resolve(window.YT)
-  if (!pending) pending = new Promise((resolve, reject) => {
-    const script = document.createElement('script')
-    window.onYouTubeIframeAPIReady = () => resolve(window.YT)
-    script.src = 'https://www.youtube.com/iframe_api'
-    script.onerror = () => {
-      pending = null
-      script.remove()
-      reject(new Error('API YouTube non disponibile'))
-    }
-    document.head.append(script)
-  })
-  return pending
-}
-
-export function youtubeFrame(id, title, preview = false) {
-  const params = new URLSearchParams({ playsinline: 1, rel: 0, autoplay: 1, origin: location.origin })
-  if (preview) params.set('mute', '1')
-  else {
-    params.set('enablejsapi', '1')
-    if (progress(id)) params.set('start', progress(id).at)
+// A file: page sends no HTTP referrer to YouTube. Keep the dialog in place
+// and let the local B20 preview host the same player with a real HTTP origin.
+function startLocalPlayer(screen, video, notify) {
+  const page = new URL('http://127.0.0.1:4173/b20-player.html')
+  const frame = playerFrame(video.title)
+  const { port1, port2 } = new MessageChannel()
+  const loading = document.createElement('span')
+  loading.setAttribute('role','status')
+  loading.textContent = 'Caricamento del video…'
+  const timeout = setTimeout(() => notify({ type:'offline' }), 3500)
+  port1.onmessage = ({ data }) => {
+    if (!frame.isConnected) return
+    if (data.type === 'mounted') {
+      clearTimeout(timeout)
+      loading.remove()
+      frame.style.visibility = ''
+    } else notify(data)
   }
-  const frame = document.createElement('iframe')
-  frame.title = title
-  frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'
-  frame.referrerPolicy = 'strict-origin-when-cross-origin'
-  frame.src = 'https://www.youtube-nocookie.com/embed/' + id + '?' + params
-  return frame
+  frame.style.visibility = 'hidden'
+  frame.addEventListener('load', () => {
+    frame.contentWindow?.postMessage(video, page.origin, [port2])
+  }, { once: true })
+  frame.src = page.href
+  screen.replaceChildren(loading, frame)
+  return {
+    restart() { port1.postMessage('restart') },
+    dispose() {
+      clearTimeout(timeout)
+      port1.close()
+      frame.remove()
+      loading.remove()
+    },
+  }
 }
 
 export function mountCinema(dialog) {
   const screen = dialog.querySelector('.screen')
   const restart = dialog.querySelector('.restart')
   const external = dialog.querySelector('.external')
-  let dispose = () => {}
+  let player
   let trigger, resized
   window.addEventListener('resize', () => { if (dialog.open) resized = true })
 
@@ -75,22 +80,30 @@ export function mountCinema(dialog) {
     const poster = document.createElement('div')
     poster.className = 'film-poster'
     const note = document.createElement('p')
-    note.textContent = local ? 'Nel file locale la riproduzione è disponibile su YouTube.'
+    note.textContent = local ? 'Per vedere il video qui, avvia l’anteprima locale di B20 con npm run preview.'
       : 'Il lettore non è disponibile. Puoi aprire il video su YouTube.'
-    const play = external.cloneNode(true)
-    play.className = 'button gold'
-    play.firstChild.textContent = 'Guarda su YouTube '
+    const youtube = external.cloneNode(true)
+    youtube.className = 'button gold'
+    youtube.firstChild.textContent = 'Guarda su YouTube '
     const source = link.dataset.poster && document.querySelector('.cover[data-series="' + CSS.escape(link.dataset.poster) + '"]')
     const cover = (source || link).querySelector('.art-set')?.cloneNode()
     if (cover) poster.append(cover)
-    poster.append(note,play)
+    poster.append(note)
+    if (local) {
+      const retry = document.createElement('button')
+      retry.type = 'button'
+      retry.className = 'button gold'
+      retry.textContent = 'Riprova'
+      retry.addEventListener('click', () => play(link))
+      poster.append(retry)
+    } else poster.append(youtube)
     screen.replaceChildren(poster)
     restart.hidden = true
   }
 
   function play(link) {
     const { video, title, type } = link.dataset
-    dispose()
+    player?.dispose()
     const origin = visible(link) ? link : document.activeElement
     trigger = origin !== document.body && visible(origin) ? origin : null
     resized = false
@@ -99,68 +112,26 @@ export function mountCinema(dialog) {
     external.href = link.href
     restart.hidden = true
     if (!dialog.open) dialog.showModal()
-    if (location.protocol === 'file:') return showPoster(link, true)
-
-    const frame = youtubeFrame(video, title)
-    screen.replaceChildren(frame)
-    let player, timer, playing = false, started = false
-    const active = () => frame.isConnected && dialog.open
-    function checkpoint() {
-      if (!started || !player) return
-      const at = Math.floor(player.getCurrentTime())
-      const duration = Math.floor(player.getDuration())
-      if (!(duration > 0 && at >= 0)) return
-      save(video, at < 5 || duration-at < 6 ? null : { at, duration, updated: Date.now() })
-    }
-    function stop() {
-      clearInterval(timer)
-      if (playing) checkpoint()
-      playing = false
-    }
-    function onStateChange({ data }) {
-      if (!active()) return
-      stop()
-      if (data === 1) {
-        started = playing = true
-        timer = setInterval(checkpoint, 5000)
-      } else if (data === 0) {
-        started = false
+    const mount = location.protocol === 'file:' ? startLocalPlayer : startPlayer
+    const start = progress(video)?.at || 0
+    player = mount(screen, { video, title, start }, ({ type, at, duration }) => {
+      if (type === 'progress' && Number.isSafeInteger(at) && Number.isSafeInteger(duration)) {
+        save(video, at < 5 || duration-at < 6 ? null : { at, duration, updated: Date.now() })
+      } else if (type === 'ended') {
         save(video, null)
+      } else if (type === 'ready') {
+        restart.hidden = !start
+      } else if (type === 'error' || type === 'offline') {
+        player?.dispose()
+        player = null
+        showPoster(link, type === 'offline')
       }
-    }
-    function flush() {
-      if (document.hidden && playing) checkpoint()
-    }
-    document.addEventListener('visibilitychange', flush)
-    window.addEventListener('pagehide', checkpoint)
+    })
     restart.onclick = () => {
-      started = false
       save(video, null)
       restart.hidden = true
-      player.seekTo(0, true)
-      player.playVideo()
+      player?.restart()
     }
-    dispose = () => {
-      stop()
-      document.removeEventListener('visibilitychange', flush)
-      window.removeEventListener('pagehide', checkpoint)
-      restart.onclick = null
-      player?.destroy()
-      dispose = () => {}
-    }
-    // A blocked API must not prevent playback through the standard iframe.
-    playerApi().then(YT => {
-      if (!active()) return
-      player = new YT.Player(frame, { events: {
-        onReady() { if (active()) restart.hidden = !progress(video) },
-        onStateChange,
-        onError() {
-          if (!active()) return
-          dispose()
-          showPoster(link, false)
-        },
-      } })
-    }).catch(() => {})
   }
 
   document.addEventListener('click', event => {
@@ -170,7 +141,9 @@ export function mountCinema(dialog) {
     play(link)
   })
   dialog.addEventListener('close', () => {
-    dispose()
+    player?.dispose()
+    player = null
+    restart.onclick = null
     screen.replaceChildren()
     if (trigger && resized && !visible(trigger)) {
       trigger.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })

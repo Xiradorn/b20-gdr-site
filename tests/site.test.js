@@ -3,9 +3,11 @@ import { series } from '../src/updates.js'
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
+import { pathToFileURL } from 'node:url'
 import { resolve, sep } from 'node:path'
 
 const site = 'https://b20.test'
+const preview = 'http://127.0.0.1:4173'
 const root = resolve('dist')
 const countVideos = (kind = 'all') => series.filter(s => kind === 'all' || s.type === kind).flatMap(s => s.episodes).length
 let browser
@@ -18,7 +20,7 @@ before(async () => {
 })
 after(() => browser?.close())
 
-async function open(t, width, height, { reduced = false, webgl = true, hasTouch = false, uploads = [] } = {}) {
+async function open(t, width, height, { reduced = false, webgl = true, hasTouch = false, uploads = [], local = false } = {}) {
   const page = await browser.newPage({
     viewport: { width, height }, hasTouch,
     reducedMotion: reduced ? 'reduce' : 'no-preference',
@@ -35,14 +37,15 @@ async function open(t, width, height, { reduced = false, webgl = true, hasTouch 
   })
   // Serve only the build. Video playback stays with the external provider.
   await page.route('**/*', route => {
-    const { origin, pathname } = new URL(route.request().url())
+    const { origin, pathname, protocol } = new URL(route.request().url())
+    if (local && protocol === 'file:') return route.continue()
     if (origin === 'https://raw.githubusercontent.com') return route.fulfill({ json: uploads })
     if (origin === 'https://www.youtube.com') return route.fulfill({ contentType: 'application/javascript', body: '' })
     if (origin === 'https://www.youtube-nocookie.com') {
       return route.fulfill({ contentType: 'text/html', body: '<p>Player</p>' })
     }
     const file = resolve(root, pathname === '/' ? 'index.html' : pathname.slice(1))
-    if (origin !== site || !file.startsWith(root + sep)) return route.abort()
+    if (origin !== (local ? preview : site) || !file.startsWith(root + sep)) return route.abort()
     return route.fulfill({ path: file })
   })
   if (!webgl) {
@@ -53,7 +56,7 @@ async function open(t, width, height, { reduced = false, webgl = true, hasTouch 
       }
     })
   }
-  await page.goto(site)
+  await page.goto(local ? pathToFileURL(resolve('preview/B20.html')).href : site)
   await page.evaluate(() => document.fonts.ready)
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
   return page
@@ -76,6 +79,48 @@ test('Il portale segue lo scorrimento. Il film si chiude con Esc', async t => {
   await p.waitForFunction(() => !document.querySelector('.tavern').style.clipPath)
   await p.locator('nav a[href="#inizio"]').click()
   await p.waitForFunction(() => scrollY === 0)
+})
+
+test('Dal file locale il film resta nella modale e il lettore riceve il referente HTTP', async t => {
+  const page = await open(t, 390, 844, { local:true, reduced:true, hasTouch:true })
+  const film = page.locator('#film .button')
+  assert.equal(page.frames().length, 1)
+  const embed = page.waitForRequest('https://www.youtube-nocookie.com/embed/QhzJJRPX9mc?*')
+  await film.tap()
+  const request = await embed
+  assert.equal(request.headers().referer, preview + '/')
+  assert.equal(new URL(request.url()).searchParams.get('origin'), preview)
+  const inner = page.frameLocator('#cinema .screen iframe').locator('iframe')
+  await inner.waitFor({state:'visible'})
+  for (const [width, height] of [[390,844],[844,390]]) {
+    await page.setViewportSize({width,height})
+    const outer = await page.locator('#cinema .screen').boundingBox()
+    const player = await inner.boundingBox()
+    assert.ok(Math.abs(outer.width-player.width) < 1 && Math.abs(outer.height-player.height) < 1)
+  }
+  assert.ok(page.url().startsWith('file:'))
+  assert.equal(page.context().pages().length, 1)
+  await page.keyboard.press('Escape')
+  await page.locator('#cinema iframe').waitFor({state:'detached'})
+  assert.equal(page.frames().length, 1)
+})
+
+test('Anteprima locale spenta, riprova e chiusura prima del caricamento', async t => {
+  const page = await open(t, 1366, 768, { local:true, reduced:true })
+  const address = preview + '/b20-player.html'
+  await page.route(address, route => route.fulfill({ contentType:'text/html', body:'' }))
+  await page.locator('.play-link').click()
+  await page.locator('#cinema .close').click()
+  await page.locator('#cinema iframe').waitFor({state:'detached'})
+  await page.locator('.play-link').click()
+  const retry = page.getByRole('button', { name:'Riprova' })
+  await retry.waitFor()
+  assert.match(await page.locator('#cinema .external').getAttribute('href'), /QhzJJRPX9mc/)
+  await page.unroute(address)
+  await retry.click()
+  await page.frameLocator('#cinema .screen iframe').locator('iframe').waitFor()
+  await page.locator('#cinema .close').click()
+  await page.locator('#cinema iframe').waitFor({state:'detached'})
 })
 
 test('Parole, fuoco e portale seguono la preferenza di movimento anche a pagina aperta', async t => {

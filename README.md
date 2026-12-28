@@ -22,7 +22,9 @@ npm run preview
 
 Per la pubblicazione su un hosting statico copia il contenuto di `dist/`. I percorsi relativi consentono di servire il sito anche da una sottocartella. La pubblicazione del codice su GitHub e la messa online del sito sono operazioni separate.
 
-Per creare una copia autonoma apribile con un doppio clic usa `npm run build:standalone`. Il file `preview/B20.html` incorpora font, immagini e JavaScript. Con il doppio clic la modale mostra la locandina e il collegamento al video su YouTube. Per usare il player incorporato apri il sito via HTTP con `npm run preview`. Così il browser può inviare il [referente richiesto da YouTube](https://developers.google.com/youtube/iframe_api_reference#onError). Servono Internet e l’accesso ai servizi esterni per guardare i video e seguire i link social.
+Il sito servito via HTTP o HTTPS incorpora il lettore YouTube nella modale, sia per il film sia per gli episodi. Il lettore viene rimosso alla chiusura.
+
+Per creare una copia apribile con un doppio clic usa `npm run build:standalone`. Il file `preview/B20.html` incorpora font, immagini e JavaScript. Per guardare i video nella modale anche da questo file, dopo la build avvia `npm run preview` e lascialo in esecuzione. Al clic su un video, il file carica nella modale la pagina `b20-player.html` da `http://127.0.0.1:4173`. In questo modo il browser invia il [referente HTTP richiesto da YouTube](https://developers.google.com/youtube/iframe_api_reference#onError). Se il server locale è spento puoi avviarlo e selezionare “Riprova” oppure aprire il video sul canale. La visione richiede una connessione a Internet.
 
 ## Contenuti
 
@@ -72,7 +74,7 @@ La selezione di partenza comprende 40 giocate, cinque gameplay e un film, per un
 
 - La [sincronizzazione YouTube](docs/youtube.md) controlla i caricamenti ogni ora tramite GitHub Actions. Il sito legge gli aggiornamenti all’apertura. Se GitHub non risponde, usa il catalogo incorporato. Il retrogaming è escluso anche dalle importazioni successive.
 - `src/gallery.js` gestisce le copertine e le schede. Sul desktop, “Anteprime YouTube” abilita le anteprime al passaggio del mouse. Sono disattivate con il movimento ridotto, nei browser che segnalano risparmio dati e nel file locale.
-- `src/cinema.js` e `src/cinema.css` gestiscono la modale del film e delle giocate. Il player si carica quando il visitatore sceglie un video o attiva e usa le anteprime. La ripresa sfrutta la [YouTube IFrame API](https://developers.google.com/youtube/iframe_api_reference). I punti di visione degli ultimi 100 video restano nel browser, nella chiave `b20:visione:v1`. Se la memoria locale è disabilitata rimangono disponibili fino alla chiusura della pagina.
+- `src/cinema.js` e `src/cinema.css` gestiscono la modale del film e delle giocate. Il codice del lettore è condiviso in `src/youtube-player.js`. Il player si carica quando il visitatore sceglie un video o attiva e usa le anteprime. La ripresa sfrutta la [YouTube IFrame API](https://developers.google.com/youtube/iframe_api_reference). I punti di visione degli ultimi 100 video restano nel browser, nella chiave `b20:visione:v1`. Se la memoria locale è disabilitata rimangono disponibili fino alla chiusura della pagina.
 - Per personalizzare una copertina, aggiorna la scheda in `src/catalog.js` e l’illustrazione in `src/library.css`. Se usi un trittico, indica pannello e ritaglio anche in `src/gallery.js`.
 
 ## Verifiche
@@ -82,7 +84,7 @@ npx playwright install chromium
 npm test
 ```
 
-I test compilano la versione pubblicabile e la caricano in Chromium senza richieste a servizi esterni. Verificano la continuità del movimento del portale nei due sensi, il tragitto del D20, il trascinamento di mondi e copertine, la selezione al cambio di orientamento, i gesti sullo schermo tattile, i segnalibri del grimorio, il menu mobile e da tastiera, l’archivio, i filtri, la chiusura del lettore, i collegamenti ai giochi, il movimento ridotto, le sei storie, i ritratti della taverna, la ripresa degli episodi, l’importazione di nuove campagne, l’esclusione del retrogaming e il risultato del dado con WebGL e Canvas 2D. Il lettore remoto è simulato. Per usare un eseguibile Chromium già disponibile puoi indicarne il percorso nella variabile `CHROMIUM_PATH`.
+I test compilano la versione pubblicabile e l’anteprima locale e le caricano in Chromium senza richieste a servizi esterni. Verificano la continuità del movimento del portale nei due sensi, il tragitto del D20, il trascinamento di mondi e copertine, la selezione al cambio di orientamento, i gesti sullo schermo tattile, i segnalibri del grimorio, il menu mobile e da tastiera, l’archivio, i filtri, la chiusura del lettore, i collegamenti ai giochi, il movimento ridotto, le sei storie, i ritratti della taverna, la ripresa degli episodi, l’importazione di nuove campagne, l’esclusione del retrogaming e il risultato del dado con WebGL e Canvas 2D. Il lettore remoto è simulato. Per usare un eseguibile Chromium già disponibile puoi indicarne il percorso nella variabile `CHROMIUM_PATH`.
 
 ## Risorse di terze parti
 
