@@ -106,7 +106,11 @@
 }
 .world-scene.leaving { position: absolute; inset: 0 }
 .scene-dnd { --painting: url('/art/world-dnd.webp') }
-.scene-vampire { --painting: url('/art/world-vampire.webp') }
+.scene-vampire, .sheet-vampire { --sheet: url('/art/world-vampire.webp') }
+.scene-vampire { --painting: var(--sheet) }
+.sheet-vampire { --column: 91% }
+.sheet-vampire::before { background-size: cover }
+.world-rail:not(.prepared) ~ .world-console .sheet-vampire::before { background-image: none }
 .scene-dishonored { --painting: url('/art/world-dishonored.webp') }
 .scene-cyberpunk { --painting: url('/art/world-cyberpunk.webp') }
 .scene-werewolf { --painting: url('/art/world-werewolf.webp') }

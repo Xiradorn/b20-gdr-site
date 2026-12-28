@@ -120,14 +120,13 @@ function binding(paper) {
   return c.canvas
 }
 
-function spread(paper,image,game,index) {
+function spread(paper,art,game,index) {
   const c = surface(1024)
   c.drawImage(paper,0,0)
   c.drawImage(paper,512,0)
-  if (image) {
-    const w = image.naturalWidth/3
-    const crop = Number(game.portrait.match(/crop-(\d)/)[1])
-    c.drawImage(image,w*(crop+.02),0,w*.96,image.naturalHeight,13,13,486,646)
+  if (art) {
+    const { image, x, width } = art
+    c.drawImage(image,x,0,width,image.naturalHeight,13,13,486,646)
     const shade = c.createLinearGradient(0,0,0,672)
     shade.addColorStop(0,'#2010059e')
     shade.addColorStop(.4,'#40200500')
@@ -155,11 +154,21 @@ function spread(paper,image,game,index) {
 
 async function illustration(bookmark) {
   // Resolve the URL against the stylesheet even on a nested static host.
-  const url = getComputedStyle(bookmark).backgroundImage.match(/^url\(["']?(.*?)["']?\)$/)
+  const style = getComputedStyle(bookmark)
+  const url = style.backgroundImage.match(/^url\(["']?(.*?)["']?\)$/)
   if (!url) return
   const image = new Image()
   image.src = url[1]
-  try { await image.decode(); return image } catch { /* use the engraved seal */ }
+  try { await image.decode() } catch { return } // Use the engraved seal instead.
+  const panel = bookmark.className.match(/crop-(\d)/)
+  if (panel) {
+    const w = image.naturalWidth / 3
+    return { image, x: w * (Number(panel[1]) + .02), width: w * .96 }
+  }
+  // Use the same horizontal focal point as the portrait in the world selector.
+  const focus = parseFloat(style.getPropertyValue('--column') || '50%') / 100
+  const width = Math.min(image.naturalWidth, image.naturalHeight * 486 / 646)
+  return { image, x: (image.naturalWidth - width) * focus, width }
 }
 
 // Each board is a single mesh. Negative v encodes the leather bevel,
@@ -486,7 +495,7 @@ export function mountGrimoire(root,games,motion,select) {
     if (!near || !volume || loading===revision || desired===next?.index) return
     const token=loading=revision
     const index=desired
-    const [image] = await Promise.all([illustration(buttons[index]),document.fonts.ready])
+    const [art] = await Promise.all([illustration(buttons[index]),document.fonts.ready])
     if (token!==revision) return
     loading=-1
     if (!near) return
@@ -495,7 +504,7 @@ export function mountGrimoire(root,games,motion,select) {
       current.texture.dispose?.()
       current=null
     }
-    next={index,texture:volume.texture(spread(paper,image,games[index],index))}
+    next={index,texture:volume.texture(spread(paper,art,games[index],index))}
     start=0
     request()
   }

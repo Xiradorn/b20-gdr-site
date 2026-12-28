@@ -14,7 +14,7 @@ export const games = [
     genre: 'Orrore gotico',
     opening: 'Nella corte del Principe ogni favore ha un prezzo. Prima dell’alba dovrai scoprire chi ha venduto il tuo nome.',
     id: 'vampire', name: 'Vampire', edition: 'The Masquerade · V5',
-    portrait: 'sheet-notte crop-0',
+    portrait: 'sheet-vampire',
     color: '#f5796f', tool: 'Mappa relazionale', path: 'mappa',
     text: 'Scegli Clan e Discipline, tira i dadi Fame e traccia i legami tra la tua Coterie, i suoi alleati e i suoi rivali.',
   },
