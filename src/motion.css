@@ -33,15 +33,15 @@ h1.lettered em .ink {
   nav.guided::after { width: 5px; height: 5px; bottom: 1px; background: var(--gold); rotate: 45deg; box-shadow: 0 0 12px #fbcb68a6 }
 }
 @media (prefers-reduced-motion:no-preference) {
-  .directory .chapter-copy, .archive-heading {
+  .world-caption, .archive-heading {
     transform: translateX(calc(max(-4vw,-64px) * var(--arrival,0)));
     transition: transform .32s ease-out;
   }
-  .atlas img, .atlas canvas, .bookshelf {
+  .bookshelf {
     transform: translateX(calc(min(7vw,104px) * var(--arrival,0)));
     transition: transform .32s ease-out;
   }
-  .directory .chapter-copy:focus-within, .archive-heading:focus-within, .bookshelf:focus-within {
+  .archive-heading:focus-within, .bookshelf:focus-within {
     transform: none;
   }
   .relic::before, .relic .orbit { transition: transform .18s ease-out }
@@ -149,15 +149,10 @@ h1.lettered em .ink {
   .button:hover,.button:active,.text-link:hover svg,.socials a:hover { transform: none }
 }
 
-/* Follow actual scroll progress on supporting browsers. The deal, spark
+/* Follow actual scroll progress on supporting browsers. The weather, spark
    streams and initial reveal still run on browsers without view timelines. */
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion:no-preference) {
-    .directory { view-timeline-name: --book }
-    .atlas img, .atlas canvas {
-      animation: atlas-depth linear both;
-      animation-timeline: --book;
-    }
     .shelf-footer {
       animation: shelf-arrive linear both;
       animation-timeline: view();
@@ -167,10 +162,6 @@ h1.lettered em .ink {
       from { opacity: .68; translate: 1.6% 0 }
       to { opacity: 1; translate: 0 0 }
     }
-    @keyframes atlas-depth {
-      0% { translate: 0 7%; scale: .92 }
-      44% { translate: 0 0; scale: 1 }
-      100% { translate: 0 -7%; scale: 1.08 }
-    }
+
   }
 }

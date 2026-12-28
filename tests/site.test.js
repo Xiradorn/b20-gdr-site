@@ -230,20 +230,122 @@ test('Archivio completo, filtri, ricerca, ordinamento e ritorno dal lettore', as
   await p.locator('#library').waitFor({ state: 'hidden' })
 })
 
+async function dragFinger(page, selector, dx, dy) {
+  const cdp = await page.context().newCDPSession(page)
+  const box = await page.locator(selector).boundingBox()
+  const x = box.x+box.width/2-dx/2, y = box.y+box.height/2
+  const send = (type,t) => cdp.send('Input.dispatchTouchEvent',{
+    type, touchPoints: type === 'touchEnd' ? [] : [{x:x+dx*t,y:y+dy*t}],
+  })
+  await send('touchStart',0)
+  for (let i=1;i<=8;i++) await send('touchMove',1-(1-i/8)**2)
+  await send('touchEnd',1)
+  await cdp.detach()
+}
+
+async function reach(page,selector) {
+  await page.locator(selector).evaluate(node => node.scrollIntoView({behavior:'instant'}))
+}
+
+test('I mondi scorrono col dito, snap laterale e scorrimento verticale indipendenti', async t => {
+  const p = await open(t,390,844,{hasTouch:true,webgl:false})
+  await reach(p,'#strumenti')
+  const y = await p.evaluate(() => scrollY)
+  await dragFinger(p,'.world-rail',-278,2)
+  await p.waitForFunction(() => {
+    const rail = document.querySelector('.world-rail')
+    return rail.scrollLeft === rail.clientWidth
+  })
+  assert.equal(await p.locator('.worlds [aria-selected=true]').getAttribute('id'),'game-vampire')
+  assert.equal(await p.locator('.realm span').textContent(),'Vampire')
+  assert.equal(await p.evaluate(() => scrollY),y)
+  await dragFinger(p,'.world-rail',-4,-184)
+  await p.waitForFunction(start => scrollY>start+40,y)
+  assert.equal(await p.locator('.world-rail').evaluate(el => el.scrollLeft),390)
+})
+
+test('Il mouse sfoglia i mondi, i salti diretti conservano la selezione al ridimensionamento', async t => {
+  const p = await open(t,1366,800,{webgl:false})
+  await reach(p,'#strumenti')
+  await p.mouse.move(1120,360)
+  await p.mouse.down()
+  await p.mouse.move(265,358,{steps:16})
+  await p.mouse.up()
+  const waitIndex = i => p.waitForFunction(index => {
+    const rail = document.querySelector('.world-rail')
+    return Math.abs(rail.scrollLeft - index*rail.clientWidth)<1 && !rail.matches('.dragging,.settling')
+  },i)
+  await waitIndex(1)
+  await p.locator('#game-hunter').click()
+  await waitIndex(5)
+  await p.setViewportSize({width:390,height:844})
+  await waitIndex(5)
+  assert.equal(await p.locator('.realm span').textContent(),'Hunter')
+  await p.locator('.world-next').click()
+  await waitIndex(0)
+  assert.equal(await p.locator('.realm span').textContent(),'Dungeons & Dragons')
+  await p.locator('.world-rail').press('ArrowRight')
+  await waitIndex(1)
+  assert.equal(await p.locator('.world-status').textContent(),'Mondo 2 di 6. Vampire')
+})
+
+for (const webgl of [true,false]) {
+  test('Il grimorio si apre, si sfoglia e aggiorna la storia con '+(webgl?'WebGL':'Canvas 2D'),async t => {
+    const p = await open(t,390,844,{hasTouch:true,webgl,reduced:!webgl})
+    await reach(p,'#grimorio')
+    await p.locator('.grimoire.unbound').waitFor()
+    const book = p.locator('.grimoire')
+    assert.ok(await book.locator('canvas').evaluate((node,ctx) => !!node.getContext(ctx),webgl?'webgl2':'2d'))
+    const top = await p.evaluate(() => scrollY)
+    await dragFinger(p,'.grimoire',-179,3)
+    const active = p.locator('.bookmarks [aria-pressed=true]')
+    assert.equal(await active.getAttribute('aria-label'),'Vampire')
+    assert.equal(await p.locator('.worlds [aria-selected=true]').getAttribute('id'),'game-vampire')
+    await p.locator('.bookmarks button').nth(3).click()
+    await p.locator('.grimoire.unbound').waitFor()
+    assert.equal(await active.getAttribute('aria-label'),'Cyberpunk RED')
+    assert.equal(await p.locator('.realm span').textContent(),'Cyberpunk RED')
+    assert.equal(await p.locator('.outcome').innerText(),tales.cyberpunk.opening)
+    assert.equal(await p.evaluate(() => scrollY),top)
+    assert.ok(await p.locator('.tool-links a').first().getAttribute('href').then(url => url.includes('/cyberpunk/')))
+    await dragFinger(p,'.grimoire',2,-115)
+    await p.waitForFunction(y => scrollY>y+40,top)
+    assert.equal(await active.getAttribute('aria-label'),'Cyberpunk RED')
+    await p.locator('.bookmarks button').nth(3).press('ArrowRight')
+    assert.equal(await active.getAttribute('aria-label'),'Werewolf')
+  })
+}
+
+test('Il D20 attraversa il portale, raggiunge lo stemma e lascia il posto al dado interattivo',async t => {
+  const p = await open(t,390,844,{webgl:false})
+  const die = p.locator('.voyage .traveller')
+  await p.evaluate(() => scrollTo({top:innerHeight*.32,behavior:'instant'}))
+  await die.waitFor()
+  await p.waitForFunction(() => {
+    const d = document.querySelector('.traveller').getBoundingClientRect()
+    return Math.abs(d.x+d.width/2-innerWidth/2)<3 && Math.abs(d.y+d.height/2-innerHeight/2)<3
+  })
+  await reach(p,'#community')
+  await p.waitForFunction(() => document.querySelector('.traveller').getBoundingClientRect().width<60)
+  await reach(p,'#grimorio')
+  await p.waitForFunction(() => {
+    const d = document.querySelector('.traveller').getBoundingClientRect()
+    const b = document.querySelector('.grimoire').getBoundingClientRect()
+    return d.width>15 && Math.abs(d.x+d.width/2-b.x-b.width*.715)<6 && Math.abs(d.y+d.height/2-b.y-b.height*.53)<6
+  })
+  await reach(p,'#destino')
+  await p.locator('#die canvas').waitFor()
+  await die.waitFor({state:'hidden'})
+  await p.emulateMedia({reducedMotion:'reduce'})
+  await reach(p,'#grimorio')
+  assert.ok(await die.isHidden())
+  assert.equal(await p.locator('.bookmarks button').count(),6)
+})
+
 test('Un gesto laterale sulla descrizione cambia mondo, quello verticale scorre la pagina', async t => {
   const p = await open(t, 390, 844, { hasTouch: true, webgl: false })
-  const cdp = await p.context().newCDPSession(p)
   await p.locator('#game-tools').evaluate(el => el.scrollIntoView({block:'center',behavior:'instant'}))
-  const swipe = async (dx,dy) => {
-    const box = await p.locator('.game-intro p').boundingBox()
-    const x = box.x+box.width/2, y = box.y+box.height/2
-    const send = (type,t) => cdp.send('Input.dispatchTouchEvent',{
-      type, touchPoints: type === 'touchEnd' ? [] : [{x:x+dx*t,y:y+dy*t}],
-    })
-    await send('touchStart',0)
-    for (let i=1;i<=6;i++) await send('touchMove',i/6)
-    await send('touchEnd',1)
-  }
+  const swipe = (dx,dy) => dragFinger(p,'.game-intro p',dx,dy)
   const top = await p.evaluate(() => scrollY)
   const active = p.locator('.worlds [aria-selected=true]')
   await swipe(-118,3)
@@ -276,13 +378,23 @@ test('Telegram e strumenti dedicati ai sei giochi di B20', async t => {
     const base = 'https://b20gdr.xiradorn.it/' + game + '/'
     assert.deepEqual(await p.locator('.tool-links a').evaluateAll(links => links.map(l => l.href)),
       [base + 'scheda/',base + special + '/',base + (game === 'dnd' ? 'dadi/' : '')])
-    assert.ok(await p.locator('#game-tools').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight+1))
+    // Selecting a world must keep the panorama stationary until the user
+    // deliberately opens the book.
+    assert.equal(await p.locator('.world-rail [aria-hidden=false]').count(),1)
+    assert.equal(await p.locator('.scene-'+game).getAttribute('aria-hidden'),'false')
+    assert.ok(await p.locator('.to-book').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight+1))
   }
   assert.equal(await p.locator('.realm span').textContent(), 'Dungeons & Dragons')
   await p.keyboard.press('ArrowRight')
   assert.equal(await p.locator('[role=tab]:focus').getAttribute('id'), 'game-vampire')
-  await p.keyboard.press('ArrowDown')
-  assert.equal(await p.locator('[role=tab]:focus').getAttribute('id'), 'game-werewolf')
+  await p.keyboard.press('End')
+  assert.equal(await p.locator('[role=tab]:focus').getAttribute('id'), 'game-hunter')
+  await p.keyboard.press('Home')
+  assert.equal(await p.locator('[role=tab]:focus').getAttribute('id'), 'game-dnd')
+  await p.locator('.to-book').click()
+  assert.equal(new URL(p.url()).hash,'#grimorio')
+  await p.locator('.grimoire.unbound').waitFor()
+  assert.ok(await p.locator('.tool-links').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight+1))
 })
 
 test('Le scelte al tavolo cambiano la storia e il risultato del dado', async t => {

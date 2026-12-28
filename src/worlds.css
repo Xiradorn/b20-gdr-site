@@ -59,150 +59,295 @@
   @keyframes orbit-light { to { rotate: 1turn } }
 }
 
-.tools {
-  --accent: #efd38e;
-  background: radial-gradient(ellipse at 38% 55%, #142222, transparent 70%);
-  padding-top: clamp(80px,7vw,135px);
-  padding-bottom: 60px;
+.tools { --accent: #efd38e; padding: 0 }
+.masthead:has([href="#strumenti"][aria-current]), .masthead:has([href="#destino"][aria-current]) {
+  --gold: var(--chapter-color,#e7c181);
 }
-.tools::before {
+.panorama {
+  --nav-row: clamp(68px,9svh,112px);
+  --nav-gap: clamp(24px,4.7svh,60px);
+  --nav-bottom: clamp(22px,4.5svh,58px);
+  --nav-height: clamp(49px,6.5svh,63px);
+  position: relative;
+  isolation: isolate;
+  height: max(610px,100svh - var(--nav-offset));
+  background: #070e10;
+}
+.world-rail, .weather, .world-scene::after, .world-paint {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.world-rail {
+  display: flex;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.world-rail::-webkit-scrollbar { display: none }
+.world-rail:focus-visible { outline-offset: -5px; outline-color: var(--accent) }
+.world-status { position: absolute; clip-path: inset(50%); height: 1px; width: 1px; overflow: hidden }
+.world-rail:is(.dragging,.settling) { scroll-snap-type: none }
+.world-rail.dragging { cursor: grabbing }
+.world-scene {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+  background: var(--ink);
+  --gold: var(--tone);
+  pointer-events: none;
+}
+.world-scene.leaving { position: absolute; inset: 0 }
+.scene-dnd { --painting: url('/art/world-dnd.webp') }
+.scene-vampire { --painting: url('/art/world-vampire.webp') }
+.scene-dishonored { --painting: url('/art/world-dishonored.webp') }
+.scene-cyberpunk { --painting: url('/art/world-cyberpunk.webp') }
+.scene-werewolf { --painting: url('/art/world-werewolf.webp') }
+.scene-hunter { --painting: url('/art/world-hunter.webp') }
+.world-paint {
+  z-index: -2;
+  background: 66% 8% / cover no-repeat;
+  transform-origin: 72% 20%;
+}
+.prepared .world-paint, .leaving .world-paint { background-image: var(--painting) }
+.world-scene::before {
   content: '';
   position: absolute;
-  inset: 36% 0 0;
-  pointer-events: none;
-  z-index: -1;
-  background: radial-gradient(ellipse at center, var(--accent),transparent 68%);
-  opacity: .09;
+  inset: 0;
+  opacity: var(--shade,0);
+  background: linear-gradient(90deg, var(--ink), transparent 10% 82%, var(--ink));
 }
-.directory { display: flex; align-items: center; position: relative; min-height: 29vw; padding-bottom: 35px }
-.tools .chapter-copy { width: 54%; max-width: none }
-.tools .chapter-copy p { max-width: 46ch; text-wrap: pretty; margin-top: 21px }
-.tools h2 { margin-top: 24px; font-size: clamp(48px,5.25vw,100px) }
-.tools .chapter-copy em { display: inline }
-.tools .actions { margin-top: 26px; gap: 12px 30px; flex-wrap: wrap }
-.tools .gold { min-height: 50px; font-size: 11px; padding: 14px 22px }
-.tools .text-link { font-size: 11px }
-.atlas {
+.world-scene::after {
+  content: '';
+  z-index: -1;
+  background: linear-gradient(90deg, #040b0cc4, #070e10a8 28%,transparent 62%),
+    linear-gradient(#060d0f66,transparent 16%,transparent 46%,#060c0e70 67%,var(--ink) 98%);
+}
+.weather { pointer-events: none }
+.world-caption {
   position: absolute;
-  z-index: -1;
-  right: -6%;
-  width: 56%;
-  top: 46%;
-  translate: 0 -50%;
-  mask-image: radial-gradient(ellipse at 51% 47%, #000 21%, #000d 56%, transparent 76%),
-    linear-gradient(transparent, black 7%, black 91%, transparent);
-  mask-composite: intersect;
-  transform-origin: 50% 70%;
+  bottom: calc(var(--nav-bottom) + var(--nav-row) + var(--nav-gap) + var(--nav-height) + clamp(24px,4.4svh,54px));
+  left: var(--gutter);
+  width: 45%;
+  text-shadow: 0 2px 6px #0008;
 }
-.atlas img { width: 100%; height: auto }
-.atlas canvas { position: absolute; inset: 0; width: 100%; height: 100%; mix-blend-mode: screen }
+.world-caption .flourish { background: currentColor }
+.world-caption h2 {
+  font-size: min(8.7vw,13.3svh,178px);
+  line-height: .9;
+  margin: clamp(18px,3.8svh,50px) 0 0 -.034em;
+  font-variant-ligatures: common-ligatures;
+}
+.world-caption h2 em { display: block; font-size: .96em; line-height: 1.02 }
+.scene-cyberpunk h2 em { font: 700 .43em/1.36 Cinzel,serif; letter-spacing: .14em; margin-top: .13em }
+.world-caption p {
+  margin-top: clamp(20px,3svh,40px);
+  width: min(100%,42ch);
+  font-size: clamp(16px,1.22vw,24px);
+  line-height: 1.7;
+  text-wrap: pretty;
+  color: #ecece7;
+}
+.world-console {
+  --gold: var(--accent);
+  position: absolute;
+  inset: auto var(--gutter) var(--nav-bottom);
+  pointer-events: none;
+}
+.compass, .compass-turns { display: flex; align-items: center }
+.compass { justify-content: space-between; margin-bottom: var(--nav-gap) }
+.compass-turns { gap: 12px }
+.world-number { margin-right: 17px; font: 600 19px/1 var(--serif); letter-spacing: .075em; font-variant-numeric: lining-nums; color: #e7e5df }
+.world-number b { font-size: 30px; color: var(--accent) }
+.world-hint { font-size: 12px; color: #e1e2dd; letter-spacing: .08em; margin: 0 16px 0 0 }
+.compass-turns button, .compass .button, .worlds { pointer-events: auto }
+.compass-turns button {
+  width: var(--nav-height);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb,var(--accent) 62%,transparent);
+  color: var(--accent);
+  background: #090f1199;
+  display: grid;
+  place-items: center;
+  transition: background-color .32s, color .32s, scale .32s;
+}
+.world-prev svg { rotate: 180deg }
+.compass-turns button:hover { color: #101515; background: var(--accent); scale: 1.05 }
+.to-book { min-height: var(--nav-height); padding: 12px 24px; font-size: 11px; background: var(--accent) }
+.to-book::before { background: #0c1517 }
+.to-book svg { width: 21px; height: 21px }
 .worlds {
   display: grid;
   grid-template-columns: repeat(6,minmax(0,1fr));
-  gap: clamp(10px,1vw,22px);
+  border-top: 1px solid #e7d2ab4d;
+  height: var(--nav-row);
   perspective: 1300px;
-  padding-top: 26px;
 }
 .worlds button {
-  position: relative;
-  aspect-ratio: .74;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   isolation: isolate;
-  width: 100%;
+  position: relative;
+  gap: clamp(6px,1vw,24px);
   min-width: 0;
-  scroll-margin-block: 20px;
-  display: grid;
-  grid-template-columns: minmax(0,1fr);
-  align-items: end;
-  padding: 0 7px clamp(13px,1.35vw,25px);
-  background: #0e1719;
-  box-shadow: 0 8px 18px #0005;
-  transition: translate .4s var(--ease), box-shadow .6s;
+  padding: clamp(9px,1.4vh,24px) .55vw 0;
+  color: #c9c7bc;
 }
-.worlds button::before, .worlds button::after { content: ''; position: absolute; z-index: 1; pointer-events: none }
-.worlds button::before { inset: 5px; border: 1px solid #e4c2835e; transition: border-color .3s }
+.worlds button::before, .worlds button::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+}
 .worlds button::after {
-  width: 9px; height: 9px; left: 50%; bottom: -3px;
+  height: 2px;
+  inset-block: -1px auto;
   background: var(--tone);
-  box-shadow: 0 0 14px var(--tone);
-  border: 2px solid #071112;
-  transform: translateX(-50%) rotate(45deg) scale(0);
-  transition: transform .42s var(--ease);
+  box-shadow: 0 0 8px var(--tone);
+  scale: 0 1;
+  transition: scale .48s var(--ease);
 }
 .worlds button:is([aria-selected=true],:hover,:focus-visible) {
-  translate: 0 -5px;
-  box-shadow: 0 0 0 1px var(--tone),0 0 22px color-mix(in srgb,var(--tone) 22%,transparent);
+  color: var(--tone);
+  background: linear-gradient(color-mix(in srgb,var(--tone) 12%,transparent),transparent);
 }
-.worlds button:is([aria-selected=true],:hover)::before { border-color: var(--tone) }
-.worlds button[aria-selected=true]::after { transform: translateX(-50%) rotate(45deg) scale(1) }
-.worlds .art-set { z-index: -1; filter: saturate(.77); transition: filter .4s }
-.worlds button:is([aria-selected=true],:hover) .art-set { filter: none }
-.worlds button:is([aria-selected=true],:hover) .art-set::before { scale: 1.045 }
-.worlds .art-set::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg,transparent 37%,#0206083b 52%,#030607fa 100%) }
-.world-name { font: 700 clamp(12px,1.09vw,21px)/1.2 Cinzel,Georgia,serif; color: var(--ivory); text-wrap: balance; overflow-wrap: anywhere; text-shadow: 0 2px 6px #000 }
-.game-tools {
-  scroll-margin-bottom: 24px;
+.worlds button:is([aria-selected=true],:hover,:focus-visible)::after { scale: 1 }
+.worlds .art-set {
+  position: relative;
+  flex: none;
+  height: 100%;
+  max-width: 36%;
+  aspect-ratio: .83;
+  opacity: .76;
+  mask-image: linear-gradient(black 75%,transparent);
+  transition: opacity .4s;
+}
+.worlds button:is([aria-selected=true],:hover,:focus-visible) .art-set { opacity: 1 }
+.worlds button:is([aria-selected=true],:hover) .art-set::before { scale: 1.06 }
+.world-name { font: 700 clamp(10px,1.04vw,21px)/1.24 Cinzel,Georgia,serif; text-align: left; text-wrap: balance }
+@media (prefers-reduced-motion:no-preference) {
+  .world-rail .world-paint { transition: scale 1.6s ease-out }
+  .world-rail.in-view .world-scene[aria-hidden=false] .world-paint { scale: 1.055; transition-duration: 15s }
+}
+
+.spellbook {
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(0,1fr) minmax(222px,30%);
-  align-items: center;
-  gap: 5%;
-  margin-top: clamp(24px, 2.7vw, 46px);
-  border-block: 1px solid var(--line);
-  padding: 18px 0;
+  grid-template-columns: minmax(0,1fr) 51vw;
+  column-gap: 1.5vw;
+  align-content: center;
+  padding: clamp(70px,8svh,140px) 2vw clamp(60px,8svh,140px) var(--gutter);
+  min-height: min(950px,93svh);
+  background: radial-gradient(ellipse at 68% 50%,color-mix(in srgb,var(--accent) 10%,#080e10),transparent 65%);
 }
+.spellbook .chapter-copy { width: 100%; max-width: none; align-self: end }
+.spellbook h2 { font-size: clamp(48px,5.1vw,110px); margin-top: 19px }
+.spellbook h2 em { display: inline }
+.spellbook .grimoire { grid-area: 1/2/4/3; align-self: center; width: 100% }
+.grimoire.unavailable { background: url('/art/atlante.webp') no-repeat center/contain }
+.game-tools { margin-top: 27px; align-self: start }
 .game-intro :is(h3,p) { touch-action: pan-y pinch-zoom }
-.game-tools h3 { margin: 0; font-size: clamp(31px,2.85vw,58px); display: flex; gap: 10px 24px; align-items: baseline; flex-wrap: wrap }
-.game-tools h3 span { font: 700 clamp(10px,.78vw,14px)/1.4 Manrope,sans-serif; text-transform: uppercase; letter-spacing: .16em; color: var(--accent) }
-.game-tools p { font-size: clamp(14px,1.06vw,19px); color: #cdd1ce; max-width: 62ch; margin-top: 12px; line-height: 1.7; min-height: 3lh }
-.tool-links a { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 4px; font-size: clamp(13px,1.02vw,17px); transition: color .25s }
+.game-tools h3 {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  font-size: clamp(29px,2.38vw,54px);
+  margin: 0;
+}
+.game-tools h3 span { font: bold clamp(10px,.72vw,15px)/1.3 Manrope,sans-serif; text-transform: uppercase; letter-spacing: .12em; color: var(--accent) }
+.game-tools p { font-size: clamp(14px,1.04vw,19px); color: #cdd1ce; max-width: 54ch; margin-top: 12px; line-height: 1.7; min-height: 3lh }
+.tool-links { margin: 18px 0 4px; border-block: 1px solid var(--line) }
+.tool-links a { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 11px 4px; font-size: clamp(14px,1.05vw,19px); transition: color .25s }
 .tool-links a+a { border-top: 1px solid #f7ebd423 }
 .tool-links a:hover { color: var(--accent) }
-.tool-links svg { width: 21px; height: 17px; color: var(--gold); transform: rotate(-35deg); transition: transform .35s var(--ease) }
+.tool-links svg { width: 21px; height: 17px; color: var(--accent); transform: rotate(-35deg); transition: transform .35s var(--ease) }
 .tool-links a:hover svg { transform: translate(3px,-3px) rotate(-35deg); color: var(--accent) }
-
-@media (prefers-reduced-motion:no-preference) {
-  .worlds.arriving button { animation: deal .36s var(--ease) calc(var(--position)*25ms) backwards paused }
-  .atlas.arriving { animation: conjure .46s var(--ease) backwards paused }
-  .worlds.arriving.onstage button, .atlas.arriving.onstage { animation-play-state: running }
-  @keyframes deal { from { opacity: .74; transform: translateX(-12px) } }
-  @keyframes conjure { from { opacity: .8; transform: translateX(16px) } }
-}
-@media (prefers-reduced-motion: reduce) {
-  .atlas canvas { display: none }
-  .tools .worlds button:is([aria-selected=true],:hover,:focus-visible) { translate: none }
-  .tools .worlds button .art-set::before { scale: none }
-}
+.spellbook .actions { margin-top: 21px; gap: 12px 26px; flex-wrap: wrap; align-self: start }
+.spellbook .gold { min-height: 49px; font-size: 11px; padding: 12px 20px }
+.spellbook .text-link { font-size: 11px }
 @media (min-width:961px) and (max-width:1180px) {
   .masthead nav { gap: 21px }
   .masthead nav a { letter-spacing: .1em; font-size: 11px }
   .masthead .join { font-size: 10px; padding-inline: 16px }
 }
-@media (max-width: 960px) {
-  .tools .chapter-copy { width: 57% }
-  .tools .chapter-copy p { font-size: 15px }
-  .tools .actions { gap: 10px 18px }
-  .tools .gold { padding-inline: 17px; font-size: 10px }
-  .tools .text-link { font-size: 10px }
-  .worlds { gap: 9px }
-  .world-name { font-size: clamp(9.5px,1.25vw,11px) }
-  .game-tools h3 span { display: block; width: 100% }
-  .tools { padding-bottom: 36px }
+@media (max-width:1160px) {
+  .spellbook .actions { gap: 8px 14px }
+  .spellbook .actions .button { padding-inline: 14px }
+  .spellbook .actions :is(.button,.text-link) { font-size: 10px }
+  .game-tools h3 span { width: 100% }
 }
-@media (max-width: 760px) {
-  .directory { flex-direction: column-reverse; gap: 0; padding-bottom: 10px }
-  .tools .chapter-copy { width: 100% }
-  .atlas { position: relative; top: auto; right: auto; translate: 0; width: min(105vw,540px); margin-block: -40px -6vw }
-  .tools .actions { gap: 8px 16px; margin-top: 20px }
-  .tools .actions .button { padding-inline: 13px; font-size: 9px }
-  .tools .chapter-copy p { margin-top: 14px }
-  .tools h2 { font-size: clamp(40px,10.6vw,65px); margin-top: 16px }
-  .worlds { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px 9px }
-  .worlds button { padding-bottom: 12px; aspect-ratio: .79 }
-  .world-name { font-size: clamp(9.5px,2.8vw,17px) }
-  .worlds button:is([aria-selected=true],:hover,:focus-visible) { translate: 0 -4px }
-  .game-tools { grid-template-columns: minmax(0,1fr); gap: 12px; margin-top: 20px; padding-bottom: 8px }
-  .game-tools h3 { font-size: 32px }
-  .game-tools p { margin-top: 8px }
+@media (max-width:960px) {
+  .world-hint { display: none }
+  .world-caption .eyebrow { font-size: 10px; letter-spacing: .14em; gap: 12px }
+  .worlds button { flex-direction: column; padding-top: 8px }
+  .world-name { text-align: center; font-size: 9px }
+  .worlds .art-set { height: 68%; max-width: 80% }
+  .panorama { --nav-row: 85px }
+}
+@media (pointer:coarse) {
+  .world-hint { display: none }
+}
+@media (max-width:760px) {
+  .panorama {
+    --nav-bottom: 15px;
+    --nav-height: 44px;
+    --nav-row: clamp(64px,9svh,92px);
+    --nav-gap: 23px;
+    height: max(500px,100svh - var(--nav-offset));
+  }
+  .world-paint { height: 64%; background-position: 76% 10% }
+  .world-scene::after {
+    background: linear-gradient(transparent 12%,#080e1014 22%,#080e1090 40%,var(--ink) 63%),
+      linear-gradient(90deg,#080e1055,transparent 62%);
+  }
+  .world-caption {
+    width: auto;
+    right: var(--gutter);
+    bottom: calc(var(--nav-bottom) + var(--nav-row) + var(--nav-gap) + var(--nav-height) + 22px);
+  }
+  .world-caption h2 { font-size: min(14.4vw,8.6svh,79px); margin-top: 17px; line-height: .95 }
+  .world-caption h2 em { display: inline }
+  .scene-dnd h2 em { display: block }
+  .scene-cyberpunk h2 em { letter-spacing: 0; font-size: .54em }
+  .world-caption p { font-size: clamp(14px,3.5vw,17px); line-height: 1.6; margin-top: 16px }
+  .world-caption .eyebrow { font-size: 10px; gap: 12px; letter-spacing: .18em }
+  .compass-turns { gap: 8px }
+  .compass-turns button { width: 44px }
+  .compass-turns svg { width: 21px }
+  .compass .to-book { padding: 10px 15px; font-size: 10px; gap: 9px; letter-spacing: .09em }
+  .to-book svg { width: 17px }
+  .world-number { font-size: 14px; letter-spacing: 0; margin-right: 3px }
+  .world-number b { font-size: 20px }
+  .worlds button { padding: 8px 0 0 }
+  .worlds .art-set { height: 100%; max-width: 90% }
+  .world-name { position: absolute; clip-path: inset(50%); height: 1px; width: 1px; overflow: hidden }
+  .spellbook {
+    display: flex;
+    flex-direction: column;
+    padding: 46px var(--gutter);
+    min-height: 0;
+    gap: 0;
+  }
+  .spellbook .chapter-copy { position: relative; z-index: 1 }
+  .spellbook h2 { font-size: clamp(38px,11vw,64px); margin-top: 16px }
+  .spellbook .grimoire { width: min(96vw,550px); margin-block: 20px 36px }
+  .spellbook .game-tools { margin-top: 0; width: 100% }
+  .game-tools h3 { font-size: min(8.7vw,34px) }
+  .game-tools p { min-height: 4lh }
   .tool-links a { min-height: 44px }
+  .spellbook .actions { gap: 7px 16px; margin-top: 20px }
+  .tools .text-link { letter-spacing: .07em }
   .masthead .join svg { width: 14px; height: 14px }
   .fate .actions { gap: 10px 16px }
   .channels a { font-size: 9px }
@@ -210,10 +355,39 @@
   .realm { margin-top: 10px; font-size: 11px }
   .realm span { font-size: 13px; margin-right: 2px; padding-right: 10px }
 }
-@media (max-width: 400px) {
-  .game-tools h3 { font-size: min(8.7vw,32px) }
-  .game-tools p { min-height: 4lh }
-  .tools .actions { gap: 4px 11px }
-  .tools .text-link { letter-spacing: .07em }
+@media (max-width:380px) {
+  .world-number { display: none }
+}
+@media (max-width:760px) and (max-height:680px) {
+  .panorama { --nav-gap: 13px; --nav-row: 58px; --nav-bottom: 11px }
+  .world-caption { bottom: 144px }
+  .world-caption .eyebrow { font-size: 9px }
+  .world-caption h2 { margin-top: 11px; font-size: min(13.8vw,7.9svh) }
+  .world-caption p { font-size: 13px; line-height: 1.49; margin-top: 11px }
+  .world-scene::after {
+    background: linear-gradient(transparent 8%,#080e1080 36%,var(--ink) 64%);
+  }
+}
+@media (max-width:400px) {
   .fate .actions .text-link { letter-spacing: .07em; font-size: 9px }
+}
+@media (orientation:landscape) and (max-height:520px) and (min-width:540px) {
+  .panorama {
+    --nav-height: 44px;
+    --nav-bottom: 10px;
+    --nav-gap: 13px;
+    --nav-row: 54px;
+    height: max(318px,100svh - var(--nav-offset));
+  }
+  .world-paint { height: 100%; background-position: 70% 8% }
+  .world-scene::after {
+    background: linear-gradient(90deg, #040b0cc4, #070e10a8 39%,transparent 68%),
+      linear-gradient(transparent 27%,var(--ink) 98%);
+  }
+  .world-caption { width: 52%; bottom: 136px }
+  .world-caption h2 { font-size: min(6.6vw,48px); margin-top: 12px }
+  .world-caption p { font-size: 13px; line-height: 1.4; margin-top: 13px; width: min(100%,52ch) }
+  .world-caption .eyebrow { font-size: 9px; gap: 12px }
+  .worlds .art-set { height: 100% }
+  .world-name { position: absolute; clip-path: inset(50%); height: 1px; width: 1px; overflow: hidden }
 }

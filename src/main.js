@@ -1,3 +1,4 @@
+import { mountVoyage } from './voyage.js'
 import { tales } from './tales.js'
 import { mountGallery } from './gallery.js'
 import { mountWorlds } from './worlds.js'
@@ -78,10 +79,12 @@ for (const modal of [dialog,library]) {
 }
 dialog.addEventListener('close', () => screen.replaceChildren())
 
+const voyage = mountVoyage(motion)
 let tale = tales.dnd
 const roll = find('.roll')
 const result = find('.outcome')
 function chooseWorld(game) {
+  voyage.world(game)
   fate.style.setProperty('--accent',game.color)
   find('.realm span').textContent = game.name
   if (tale === tales[game.id]) return
@@ -315,6 +318,7 @@ function measure() {
 }
 
 function paintPortal() {
+  voyage.portal(travel)
   dirty = false
   const reduce = motion.matches
   const reveal = smooth((travel-.25)/.66)

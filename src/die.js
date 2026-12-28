@@ -1,5 +1,5 @@
 import {
-  CanvasTexture, Float32BufferAttribute, IcosahedronGeometry, Matrix4, Mesh,
+  CanvasTexture, Color, Float32BufferAttribute, IcosahedronGeometry, Matrix4, Mesh,
   PerspectiveCamera, Quaternion, Scene, ShaderMaterial, Vector3, WebGLRenderer,
 } from 'three'
 import { makeDieFx } from './die-fx.js'
@@ -15,11 +15,11 @@ const center = top + height * 2 / 3
 const corners = [[tile / 2, top], [8, top + height], [tile - 8, top + height]]
 
 // Seeded mineral grain. All twenty faces share a single texture and draw call.
-function makeStone() {
+function makeStone(size) {
   const stone = document.createElement('canvas')
-  stone.width = stone.height = tile
+  stone.width = stone.height = size
   const ctx = stone.getContext('2d')
-  const image = ctx.createImageData(tile, tile)
+  const image = ctx.createImageData(size, size)
   let seed = 113
   const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
   const table = Float32Array.from({ length: 256 * 256 }, random)
@@ -29,8 +29,9 @@ function makeStone() {
     return (table[index] * (1 - u) + table[index + 1] * u) * (1 - v)
       + (table[index + 256] * (1 - u) + table[index + 257] * u) * v
   }
+  const unit = tile / (80 * size)
   for (let i = 0; i < image.data.length; i += 4) {
-    const x = (i / 4 % tile) / 80, y = Math.floor(i / 4 / tile) / 80
+    const x = (i / 4 % size) * unit, y = Math.floor(i / 4 / size) * unit
     const n = .56 * noise(x, y) + .25 * noise(3 * x, 3 * y)
       + .13 * noise(8 * x, 8 * y) + .06 * noise(27 * x, 27 * y)
     const vein = Math.max(0, 1 - 38 * Math.abs(n - .43))
@@ -44,12 +45,13 @@ function makeStone() {
   return stone
 }
 
-function makeAtlas() {
+function makeAtlas(size = tile) {
   const atlas = document.createElement('canvas')
-  atlas.width = tile * 5
-  atlas.height = tile * 4
+  atlas.width = size * 5
+  atlas.height = size * 4
   const ctx = atlas.getContext('2d')
-  const stone = makeStone()
+  ctx.scale(size / tile, size / tile)
+  const stone = makeStone(size)
   const gold = ctx.createLinearGradient(-75, -100, 25, 115)
   const stops = ['#b88551', '#ffe6ad', '#b48a51', '#fae2ad', '#ab723d']
   stops.forEach((color, i) => gold.addColorStop(i / 4, color))
@@ -60,7 +62,7 @@ function makeAtlas() {
     ctx.save()
     ctx.translate(tile / 2, tile / 2)
     ctx.rotate(i * Math.PI / 2)
-    ctx.drawImage(stone, -tile / 2, -tile / 2)
+    ctx.drawImage(stone, -tile / 2, -tile / 2, tile, tile)
     ctx.restore()
     ctx.translate(tile / 2, center)
     function border(inset, width, color) {
@@ -137,7 +139,7 @@ function makeFaces(geometry) {
     for (let j = 0; j < 3; j++) tangent.push(...x.toArray())
     // The inverse of the printed face's basis places that number upright towards the camera.
     const pose = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x, y, z)).invert()
-    return { value, pose, points }
+    return { value, pose, points, normal: z }
   })
   geometry.setAttribute('edgeAxis', new Float32BufferAttribute(tangent, 3))
   geometry.setAttribute('barycentric', new Float32BufferAttribute(barycentric, 3))
@@ -151,7 +153,7 @@ function webglPainter(canvas, context, camera, geometry, atlas) {
   map.flipY = false
   map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())
   const material = new ShaderMaterial({
-    uniforms: { atlas: { value: map }, time: { value: 0 } },
+    uniforms: { atlas: { value: map }, time: { value: 0 }, accent: { value: new Color() } },
     vertexShader: `
       attribute vec3 edgeAxis, barycentric;
       varying vec3 vNormal, vAxis, vEdge, vView;
@@ -168,6 +170,7 @@ function webglPainter(canvas, context, camera, geometry, atlas) {
     fragmentShader: `
       uniform sampler2D atlas;
       uniform float time;
+      uniform vec3 accent;
       varying vec3 vNormal, vAxis, vEdge, vView;
       varying vec2 vUV;
       void main() {
@@ -190,8 +193,8 @@ function webglPainter(canvas, context, camera, geometry, atlas) {
         float shine = pow(max(dot(reflected, key), 0.), 46.);
         float streak = pow(max(1. - abs(reflected.x + .26 * reflected.y - .56 * sin(time * .38)), 0.), 10.);
         vec3 warm = vec3(1., .8, .51);
-        vec3 jade = vec3(.32, .78, .81);
-        vec3 stone = base * (.53 + .82 * diffuse) + jade * (.14 * fresnel + .056 * streak)
+        vec3 mineral = mix(base, accent * (.02 + base.g * 1.12), .56);
+        vec3 stone = mineral * (.53 + .82 * diffuse) + accent * (.14 * fresnel + .056 * streak)
           + warm * (.16 * shine);
         vec3 gold = base * (.43 + .42 * diffuse + .42 * facing)
           + warm * (.7 * shine + .3 * streak + .36 * fresnel);
@@ -201,6 +204,7 @@ function webglPainter(canvas, context, camera, geometry, atlas) {
   const mesh = new Mesh(geometry, material)
   scene.add(mesh)
   return {
+    tint(color) { material.uniforms.accent.value.setStyle(color).convertLinearToSRGB() },
     resize: size => renderer.setSize(size, size, false),
     draw(pose, lift, time) {
       mesh.quaternion.copy(pose)
@@ -219,19 +223,28 @@ function webglPainter(canvas, context, camera, geometry, atlas) {
 // Without WebGL, project the same triangles and affine-map their artwork onto Canvas 2D.
 function canvasPainter(canvas, camera, faces, atlas) {
   const ctx = canvas.getContext('2d')
+  const size = atlas.width / 5
+  const projected = [new Vector3(),new Vector3(),new Vector3()]
+  const n = new Vector3(), light = new Vector3(-.28,.45,.85).normalize()
+  let accent
   camera.updateMatrixWorld()
   return {
+    tint(color) { accent = color },
     resize(size) { canvas.width = canvas.height = size },
     draw(pose, lift) {
       const r = canvas.width / 2
       ctx.clearRect(0, 0, 2 * r, 2 * r)
-      faces.forEach(({ points }, i) => {
-        const [a, b, c] = points.map(point => {
-          const p = point.clone().applyQuaternion(pose)
+      faces.forEach(({ points,normal }, i) => {
+        n.copy(normal).applyQuaternion(pose)
+        if (n.z <= 0) return
+        for (let j=0; j<3; j++) {
+          const p = projected[j].copy(points[j]).applyQuaternion(pose)
           p.y += lift
           p.project(camera)
-          return { x: (1 + p.x) * r, y: (1 - p.y) * r }
-        })
+          p.x = (1 + p.x) * r
+          p.y = (1 - p.y) * r
+        }
+        const [a,b,c] = projected
         const ux = (c.x - b.x) / side, uy = (c.y - b.y) / side
         const vx = ((b.x + c.x) / 2 - a.x) / height, vy = ((b.y + c.y) / 2 - a.y) / height
         const area = ux * vy - uy * vx
@@ -246,13 +259,41 @@ function canvasPainter(canvas, camera, faces, atlas) {
         ctx.stroke()
         ctx.clip()
         ctx.transform(ux, uy, vx, vy, a.x - ux * tile / 2 - vx * top, a.y - uy * tile / 2 - vy * top)
-        ctx.drawImage(atlas, i % 5 * tile, Math.floor(i / 5) * tile, tile, tile, 0, 0, tile, tile)
-        ctx.fillStyle = 'rgba(0, 7, 13, ' + Math.max(0, .56 - area * .56 * (side / r / 1.15) ** 2) + ')'
+        ctx.drawImage(atlas, i % 5 * size, Math.floor(i / 5) * size, size, size, 0, 0, tile, tile)
+        const diffuse = Math.max(0,n.dot(light))
+        ctx.fillStyle = '#00070d'
+        ctx.globalAlpha = Math.max(0, .55 - .5 * diffuse - .13*n.z)
         ctx.fill()
+        if (accent) {
+          ctx.fillStyle = accent
+          ctx.globalAlpha = .08 + .32 * diffuse ** 14
+          ctx.fill()
+        }
         ctx.restore()
       })
     },
     dispose() {},
+  }
+}
+
+// Project the same twenty textured triangles onto a small surface while the
+// die travels. This avoids holding another WebGL context on mobile devices.
+export function makeTraveller(canvas) {
+  const camera = new PerspectiveCamera(29, 1, .1, 12)
+  camera.position.z = 4.32
+  const geometry = new IcosahedronGeometry(1)
+  const faces = makeFaces(geometry)
+  const painter = canvasPainter(canvas, camera, faces, makeAtlas(128))
+  geometry.dispose()
+  painter.resize(196)
+  const axis = new Vector3(.74, 1, .28).normalize()
+  const bank = new Vector3(0,0,1)
+  const pose = new Quaternion(), turn = new Quaternion()
+  return (angle, color) => {
+    painter.tint(color)
+    pose.setFromAxisAngle(axis,angle).multiply(faces[0].pose)
+    pose.premultiply(turn.setFromAxisAngle(bank,.31*Math.sin(angle)))
+    painter.draw(pose,0)
   }
 }
 
@@ -266,9 +307,15 @@ export async function mountDie(container, onResult, motion) {
   camera.position.z = 4.32
   const geometry = new IcosahedronGeometry(1)
   const faces = makeFaces(geometry)
-  const atlas = makeAtlas()
+  // The handheld die needs about 250 pixels per face at 2x density.
+  const atlas = makeAtlas(innerWidth <= 760 ? 256 : tile)
   const gl = canvas.getContext('webgl2', { alpha: true, antialias: true })
   const painter = gl ? webglPainter(canvas, gl, camera, geometry, atlas) : canvasPainter(canvas, camera, faces, atlas)
+  function tint() {
+    const accent = getComputedStyle(container).getPropertyValue('--accent').trim()
+    painter.tint(accent || '#83c7c8')
+  }
+  tint()
   container.append(canvas)
 
   const events = new AbortController()
@@ -416,6 +463,7 @@ export async function mountDie(container, onResult, motion) {
   return {
     roll,
     reset() {
+      tint()
       spin = drag = result = null
       fx?.reset()
       canvas.setAttribute('aria-label', 'Tira il dado a venti facce')

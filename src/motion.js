@@ -87,7 +87,7 @@ function surfaces(motion) {
 }
 
 export function mountMotion(motion, links) {
-  document.querySelectorAll('h1,h2').forEach(prepareTitle)
+  document.querySelectorAll('h1,h2:not(.world-caption h2)').forEach(prepareTitle)
   surfaces(motion)
   const observer = new IntersectionObserver(entries => {
     for (const entry of entries) {

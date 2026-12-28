@@ -1,0 +1,54 @@
+/* A small independent layer, kept out of the hit testing and tab order. */
+.voyage {
+  position: fixed;
+  inset: 0 auto auto 0;
+  width: 0;
+  height: 0;
+  z-index: 3;
+  pointer-events: none;
+  will-change: transform;
+}
+.voyage canvas, .voyage::before, .voyage::after, .palm-star {
+  position: absolute;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+.voyage::before, .voyage::after {
+  content: '';
+  border-radius: 50%;
+  width: 100px;
+  height: 100px;
+  scale: var(--size);
+}
+.voyage::before {
+  background: radial-gradient(closest-side, #100e0a 15%, #16120ac7 37%, transparent 98%);
+  scale: var(--size) calc(var(--size) * .18);
+  translate: -50% calc(-50% + var(--size) * 40px);
+  opacity: var(--contact);
+}
+.voyage::after {
+  z-index: -1;
+  background: radial-gradient(closest-side, var(--light) 0%, transparent 75%);
+  opacity: .53;
+  scale: calc(var(--size) * 3);
+}
+.voyage .traveller { width: 100px; height: 100px; scale: var(--size) }
+.voyage .comet { width: 352px; height: 352px; z-index: -1 }
+.palm-star {
+  background:
+    radial-gradient(closest-side, #fff, #ffdb91 31%, #f79138b0 45%, transparent 85%),
+    radial-gradient(ellipse 52% 2%, #fff, #fff2c9 34%, transparent),
+    radial-gradient(ellipse 2% 48%, #fff, #fff2c9 34%, transparent);
+  rotate: -22deg;
+  mix-blend-mode: screen;
+}
+@media (prefers-reduced-motion:no-preference) {
+  #die.arriving:not(:focus-within) > canvas {
+    transform: translateY(var(--lag)) scale(var(--landing));
+    transform-origin: 50% 0;
+    opacity: var(--join);
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  .voyage, .palm-star { display: none }
+}

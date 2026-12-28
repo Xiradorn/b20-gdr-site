@@ -1,0 +1,241 @@
+// One transparent weather layer for the whole panorama. Positions follow the
+// visible part of the artwork, which is much shorter on portrait screens.
+export function mountClimate(canvas, motion) {
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return () => {}
+
+  const { cos, sin, PI } = Math
+  const clamp = n => Math.min(1, Math.max(0, n))
+  const particles = Array.from({ length: 180 }, () => ({
+    x: Math.random(), y: Math.random(), depth: Math.random(), phase: Math.random(),
+  }))
+  const sigils = [
+    'M0 -9V9M-4 -1L0 -6L4 -1L0 4Z',
+    'M-4 -6L0 0L4 -6M0 -9V9M-3 6L0 3L3 6',
+    'M0 9V-8L5 -2L-5 5M-4 -5L4 6',
+    'M-5 5L0 -9L5 5ZM0 1V9M-4 -4H4',
+  ].map(path => new Path2D(path))
+  const petal = new Path2D('M-8 2Q-8 -8 0 -5C4 -8 12 -5 7 3Q4 7 -8 2')
+  const fold = new Path2D('M-8 2Q3 4 8 -2Q8 9 -8 2')
+  function gradient(center, edge, hot = false) {
+    const fill = ctx.createRadialGradient(0,0,0,0,0,1)
+    fill.addColorStop(0,center)
+    if (hot) {
+      fill.addColorStop(.09,center)
+      fill.addColorStop(.23,edge + 'aa')
+      fill.addColorStop(.45,edge + '40')
+    }
+    fill.addColorStop(1,edge + '00')
+    return fill
+  }
+  const gold = gradient('#fff8cb','#ffa326',true)
+  const green = gradient('#f1ffbd','#37ffbd',true)
+  const mist = gradient('#d0e6fc','#528db1')
+  const smoke = gradient('#db324e','#60051c')
+  const flame = gradient('#fff3bc','#ff7014',true)
+
+  let w, h, ratio, small, time = 0, fade = 1
+  // Keep the eye line clear even when the wind blows particles over a face.
+  function distanceFromFace(x,y) {
+    const dx = (x-(small ? .54 : .72))*(small ? 5 : 10)
+    const dy = (y-.28)*5
+    return .1+.9*clamp(dx*dx+dy*dy)
+  }
+  function locate(x,y,sx,sy,angle,alpha) {
+    const c = cos(angle)*ratio, s = sin(angle)*ratio
+    ctx.setTransform(c*sx,s*sx,-s*sy,c*sy,x*w*ratio,y*h*ratio)
+    ctx.globalAlpha = clamp(alpha)*fade
+  }
+  function glow(fill,x,y,rx,ry,angle,alpha) {
+    locate(x,y,rx,ry,angle,alpha)
+    ctx.fillStyle = fill
+    ctx.fillRect(-1,-1,2,2)
+  }
+
+  // Slow horizontal eddies at different depths, beneath the sharp foreground.
+  function haze(fill,alpha) {
+    for (let i=0;i<12;i++) {
+      const {x,y,depth} = particles[i]
+      const u = (x + time*(.016+.015*depth))%1
+      glow(fill,1-u,.47+.29*y+.035*sin(8*u+i),w*(.16+.2*depth),
+        h*(.028+.052*y),.13*sin(time*.29+i),alpha*sin(PI*u))
+    }
+  }
+
+  function dnd() {
+    for (let i=0;i<(small ? 42 : 86);i++) {
+      const {x,y,depth,phase} = particles[i]
+      const u = (phase+time*(.05+.066*depth))%1
+      const px = x+.034*sin(9*u+i)
+      const py = .88-.84*u+.038*cos(11*u+7*y)
+      const size = 3+depth**3*9
+      const shine = sin(PI*u)*(.68+.32*sin(4*time+i))*(small || x>.45 ? 1 : .45)
+      glow(gold,px,py,size,size*(1+depth*.7),.7,shine*distanceFromFace(px,py))
+    }
+    ctx.strokeStyle = '#ffdf91'
+    ctx.lineWidth = 1.15
+    for (let i=0;i<8;i++) {
+      const u = (time*.102+i/8)%1
+      const side = i%2 ? 1 : -1
+      const x = (small ? .54 : .725) + side*(small ? .35 : .187) + .038*sin(7*u+i)
+      const y = .77-.66*u
+      const size = (small ? .72 : 1.02)+.21*sin(i)
+      const light = sin(PI*u)**3*(.62+.23*cos(i+time*2))
+      glow(gold,x,y,21,30,0,light*.4)
+      locate(x,y,size,size,.24*sin(i+time),light)
+      ctx.stroke(sigils[i%sigils.length])
+    }
+  }
+
+  function vampire() {
+    haze(smoke,.10)
+    for (let i=0;i<(small ? 11 : 23);i++) {
+      const { x,depth,phase } = particles[i]
+      const u = (phase + time*(.055+.065*depth))%1
+      const turn = time*(1.15+depth*1.6)+i
+      const size = .32+1.15*depth*depth
+      const left = .03+x*1.14-u*.23+.042*sin(turn)
+      const top = .03+.86*u+.026*sin(turn*1.4)
+      // Foreshortening and a darker reverse side as each petal tumbles.
+      locate(left,top,size,size*cos(turn),turn*.64,
+        sin(PI*u)*distanceFromFace(left,top)*(small || left>.44 ? .95 : .35))
+      ctx.fillStyle = cos(turn)>0 ? '#cf1339' : '#810c29'
+      ctx.fill(petal)
+      ctx.fillStyle = '#ff555d'
+      ctx.fill(fold)
+    }
+  }
+
+  function dishonored() {
+    haze(mist,.075)
+    ctx.fillStyle = '#0c1820'
+    for (let i=0;i<6;i++) {
+      const u = ((time+14-i*.48)%14)/9
+      if (u>1) continue
+      const phase = i+time*(16+i*.62)
+      const wing = sin(phase)*(.55+.35*sin(time*2+i))
+      const x = (small ? .49 : .65) - u*(small ? .55 : .32)
+      const y = .46-.27*u-.11*sin(PI*u)+.054*sin(i*1.69)+.008*sin(phase*.23)
+      const span = (small ? 4 : 6) + 4*u + sin(i*29)
+      locate(x,y,span,span,.34+.21*sin(time+i),.86*clamp(6*u)*clamp(6*(1-u)))
+      ctx.beginPath()
+      ctx.moveTo(-1,-wing)
+      ctx.quadraticCurveTo(-.56,-.56-.34*wing,0,-.12)
+      ctx.quadraticCurveTo(.47,-.43-.45*wing,1,-wing)
+      ctx.quadraticCurveTo(.5,-.21-.34*wing,.05,.22)
+      ctx.lineTo(-.12,.34)
+      ctx.quadraticCurveTo(-.44,-.31-.33*wing,-1,-wing)
+      ctx.fill()
+    }
+  }
+
+  function cyberpunk() {
+    // Group rain by depth so each layer costs just one stroke.
+    ctx.setTransform(ratio,0,0,ratio,0,0)
+    for (let layer=0;layer<3;layer++) {
+      ctx.strokeStyle = layer===1 ? '#ff8ac6' : '#a9efff'
+      ctx.globalAlpha = (.36-layer*.055)*fade
+      ctx.lineWidth = .75+.27*layer
+      ctx.beginPath()
+      const length = 9+layer*11
+      for (let i=layer;i<(small ? 84 : particles.length);i+=3) {
+        const {x,phase,depth} = particles[i]
+        const u = (phase + time*(.52+layer*.37+depth*.23))%1
+        const left = x*(w+h*.123)-u*h*.123
+        const top = u*(h*.89+length)-length
+        ctx.moveTo(left,top)
+        ctx.lineTo(left-.123*length,top+length)
+      }
+      ctx.stroke()
+    }
+    const pulse = (time%6)/.38
+    if (pulse>1) return
+    ctx.globalAlpha = .24*sin(PI*pulse)*fade
+    for (let i=0;i<8;i++) {
+      ctx.fillStyle = i%2 ? '#f472b2' : '#68edff'
+      const x = (i<4 ? .88 : .43)+.028*sin(i*6.9+pulse*5)
+      ctx.fillRect(w*x,h*(i<4 ? .42 : .58)+3*i,w*.08*sin(i*7.5),i%3+1)
+    }
+  }
+
+  function werewolf() {
+    haze(mist,.044)
+    for (let i=0;i<(small ? 19 : 41);i++) {
+      const {x,y,depth,phase} = particles[i]
+      const t = time*(.45+depth*.6)+phase*21
+      const size = 6+13*depth**3
+      const pulse = .07+.93*(.5+.5*cos(t*2.7))**3
+      const px = x+.043*sin(t), py = .27+y*.47+.07*sin(1.6*t)
+      glow(green,px,py,size,size,0,pulse*distanceFromFace(px,py))
+    }
+  }
+
+  function hunter() {
+    const light = .61+.10*sin(time*13)+.14*sin(time*7)
+    const origin = small ? .18 : .54
+    glow(flame,origin,.53,w*.21,h*.27,-.1,light*.39)
+    glow(gold,origin-.08,.8,w*.17,h*.076,-.26,light*.38)
+    for (let i=0;i<(small ? 39 : 74);i++) {
+      const {x,depth,phase} = particles[i]
+      const u = (phase + time*(.089+.22*depth))%1
+      const px = origin+.37*(x-.5)-.14*u+.023*sin(14*u+i)
+      const y = .88-.66*u
+      const size = 5+depth*6
+      const heat = clamp(1.5-u*2.5)
+      glow(flame,px,y,size*.68,size*(1+1.6*heat),-.48+.55*sin(11*u+i),
+        sin(PI*u)*(.58+heat*light)*clamp((1-u)*2))
+    }
+  }
+
+  const worlds = { dnd, vampire, dishonored, cyberpunk, werewolf, hunter }
+  let draw = dnd, target = dnd
+  let frame = 0, last = 0, visible = false
+  function render(now) {
+    frame = requestAnimationFrame(render)
+    const dt = Math.min(48,now-last)/1000
+    if (dt<.014) return
+    last = now
+    time += dt
+    if (target!==draw) {
+      fade = Math.max(0,fade-dt*6)
+      if (!fade) draw = target
+    } else fade = Math.min(1,fade+dt*4)
+    ctx.resetTransform()
+    ctx.clearRect(0,0,canvas.width,canvas.height)
+    draw()
+  }
+  function sync() {
+    if (!visible || !w || !h || motion.matches || document.hidden || document.querySelector('dialog[open]')) {
+      cancelAnimationFrame(frame)
+      frame = last = 0
+      if (motion.matches) {
+        ctx.resetTransform()
+        ctx.clearRect(0,0,canvas.width,canvas.height)
+      }
+    } else if (!frame) {
+      frame = requestAnimationFrame(render)
+    }
+  }
+  new ResizeObserver(([entry]) => {
+    const { width, height } = entry.contentRect
+    w = width
+    small = w<=760
+    h = height*(small ? .61 : 1)
+    ratio = Math.min(devicePixelRatio,1.35,Math.sqrt((small ? 420000 : 860000)/Math.max(1,w*height)))
+    canvas.width = Math.round(w*ratio)
+    canvas.height = Math.round(height*ratio)
+    sync()
+  }).observe(canvas)
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting
+    sync()
+  }).observe(canvas)
+  motion.addEventListener('change',sync)
+  document.addEventListener('visibilitychange',sync)
+  const dialogs = new MutationObserver(sync)
+  for (const modal of document.querySelectorAll('dialog')) dialogs.observe(modal,{ attributeFilter:['open'] })
+  return id => {
+    target = worlds[id] ?? dnd
+    if (!frame) draw = target
+  }
+}

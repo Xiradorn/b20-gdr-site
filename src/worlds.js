@@ -1,35 +1,50 @@
+import { bindDrag } from './drag.js'
+import { mountClimate } from './climate.js'
+
 const games = [
   {
+    genre: 'Fantasy epico',
+    opening: 'Oltre il ponte spezzato ti aspetta un drago. Hai una spada, una promessa da mantenere e un solo tentativo.',
     id: 'dnd', name: 'Dungeons & Dragons', edition: '5.5e · Regole 2024',
     portrait: 'sheet-mondi crop-2',
     color: '#efd38e', tool: 'Point Buy', path: 'point-buy',
     text: 'Distribuisci 27 punti tra le caratteristiche, aggiungi i bonus del background ed esporta la scheda del tuo avventuriero in PDF.',
   },
   {
+    genre: 'Orrore gotico',
+    opening: 'Nella corte del Principe ogni favore ha un prezzo. Prima dell’alba dovrai scoprire chi ha venduto il tuo nome.',
     id: 'vampire', name: 'Vampire', edition: 'The Masquerade · V5',
     portrait: 'sheet-notte crop-0',
     color: '#f5796f', tool: 'Mappa relazionale', path: 'mappa',
     text: 'Scegli Clan e Discipline, tira i dadi Fame e traccia i legami tra la tua Coterie, i suoi alleati e i suoi rivali.',
   },
   {
+    genre: 'Intrigo e vapore',
+    opening: 'Le campane suonano. Tra i tetti e i canali della città, hai un’ora per rubare al duca la lista dei condannati.',
     id: 'dishonored', name: 'Dishonored', edition: 'Il gioco di ruolo · 2d20',
     portrait: 'sheet-mondi crop-0',
     color: '#94bde5', tool: 'Schermo del Master', path: 'master',
     text: 'Abbina abilità e stile, applica il Focus e gestisci Momentum e Caos mentre la missione si complica.',
   },
   {
+    genre: 'Futuro distopico',
+    opening: 'A Night City una clinica sparita dalle mappe trasmette ancora. Colleghi il cyberdeck. Qualcuno è già in linea.',
     id: 'cyberpunk', name: 'Cyberpunk RED', edition: 'Interlock · d10',
     portrait: 'sheet-mondi crop-1',
     color: '#f58be1', tool: 'Schermo del Master', path: 'master',
     text: 'Prepara il cyberdeck prima di entrare nella Rete. Segui le azioni NET e conta i round che mancano all’arrivo dei rinforzi.',
   },
   {
+    genre: 'Orrore selvaggio',
+    opening: 'La luna è alta, ma il fiume ha smesso di cantare. Il branco segue le tue orme fino al vecchio ponte.',
     id: 'werewolf', name: 'Werewolf', edition: 'The Apocalypse · W5',
     portrait: 'sheet-notte crop-1',
     color: '#86d9ca', tool: 'Scheda del Branco', path: 'gruppo',
     text: 'Segui la Furia e le trasformazioni del tuo Garou. Nella scheda del Branco trovi il territorio e il Caern da proteggere.',
   },
   {
+    genre: 'Indagine occulta',
+    opening: 'Una voce alla radio, dodici persone scomparse. La tua Cellula entra nell’ospedale quando le luci si spengono.',
     id: 'hunter', name: 'Hunter', edition: 'The Reckoning · H5',
     portrait: 'sheet-notte crop-2',
     color: '#f1b067', tool: 'Scheda della Cellula', path: 'gruppo',
@@ -41,12 +56,168 @@ const base = 'https://b20gdr.xiradorn.it/'
 const arrow = '<svg aria-hidden="true"><use href="#arrow"/></svg>'
 const external = 'target="_blank" rel="noopener noreferrer"'
 
+// The panorama has a native horizontal scroll axis. Touch, trackpad and
+// vertical scroll remain with the browser, including during momentum.
+function mountPanorama(section, motion, onSelection) {
+  const rail = section.querySelector('.world-rail')
+  const count = section.querySelector('.world-number b')
+  const status = section.querySelector('.world-status')
+  const climate = mountClimate(section.querySelector('.weather'),motion)
+  const scenes = games.map(game => {
+    const scene = document.createElement('div')
+    scene.className = 'world-scene scene-' + game.id
+    scene.style.setProperty('--tone',game.color)
+    const title = game.id === 'dnd' ? 'Dungeons <em>&amp; Dragons</em>'
+      : game.id === 'cyberpunk' ? 'Cyberpunk <em>RED</em>' : game.name
+    scene.innerHTML = `
+      <div class="world-paint"></div>
+      <div class="world-caption">
+        <div class="eyebrow"><i class="flourish"></i>I sei mondi &nbsp; / &nbsp; ${game.genre}</div>
+        <h2>${title}</h2>
+        <p>${game.opening}</p>
+      </div>`
+    rail.append(scene)
+    return scene
+  })
+  // Wait until the tavern is near before downloading the six paintings.
+  const approach = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return
+    rail.classList.add('prepared')
+    approach.disconnect()
+  }, {rootMargin:'100% 0px'})
+  approach.observe(rail)
+  new IntersectionObserver(([entry]) => {
+    rail.classList.toggle('in-view',entry.isIntersecting)
+  }).observe(rail)
+
+  const last = scenes.length-1
+  let current = -1, width = rail.clientWidth, destination = null
+  let settleTimer, frame, ghost
+  const closest = () => Math.min(last,Math.max(0,Math.round(rail.scrollLeft/width)))
+  function announce(index) {
+    if (current === index) return
+    current = index
+    scenes.forEach((scene,i) => scene.setAttribute('aria-hidden',i !== index))
+    count.textContent = String(index+1).padStart(2,'0')
+    status.textContent = 'Mondo '+(index+1)+' di '+games.length+'. '+games[index].name
+    climate(games[index].id)
+    onSelection(index)
+  }
+
+  function paint() {
+    frame = 0
+    // Rotation may trigger a scroll event before ResizeObserver runs.
+    // Never divide a new pixel offset by the old landscape width.
+    if (rail.clientWidth !== width) return
+    const position = rail.scrollLeft/width
+    if (destination === null && !rail.classList.contains('dragging')) announce(closest())
+    // Only the two paintings straddling the viewport need a parallax offset.
+    for (let i=0;i<scenes.length;i++) {
+      const phase = i-position
+      const style = scenes[i].firstElementChild.style
+      if (motion.matches || Math.abs(phase) >= 1 || Math.abs(phase) < .001) {
+        if (style.transform) {
+          style.transform = ''
+          scenes[i].style.removeProperty('--shade')
+        }
+      } else {
+        style.transform = 'translate3d('+(-phase*22)+'%,0,0)'
+        scenes[i].style.setProperty('--shade',Math.min(1,Math.abs(phase)*6))
+      }
+    }
+  }
+
+  function settled() {
+    if (rail.clientWidth !== width) return
+    clearTimeout(settleTimer)
+    destination = null
+    rail.classList.remove('settling')
+    if (!rail.classList.contains('dragging')) announce(closest())
+  }
+  function schedule() {
+    if (!frame) frame = requestAnimationFrame(paint)
+    // Older WebKit versions don't fire scrollend. Keep the timer alive
+    // while moving so the snap points cannot pull a drag back too early.
+    if (destination !== null) {
+      clearTimeout(settleTimer)
+      settleTimer = setTimeout(settled,170)
+    }
+  }
+  rail.addEventListener('scroll',schedule,{passive:true})
+  rail.addEventListener('scrollend',() => {
+    if (destination === null || Math.abs(rail.scrollLeft-destination*width) < 1) settled()
+  })
+  for (const event of ['pointerdown','wheel','keydown']) {
+    rail.addEventListener(event,() => {
+      if (destination !== null) settled()
+    }, {passive:true})
+  }
+
+  function go(index, drag = false) {
+    const left = index*width
+    const distance = left-rail.scrollLeft
+    const far = Math.abs(distance) > width*1.1
+    ghost?.remove()
+    const visible = rail.classList.contains('in-view')
+    if (visible && far && !motion.matches && !drag) {
+      // Jump directly between distant chapters without flashing four
+      // intervening worlds. Slide the previous scene out over the new one.
+      const copy = ghost = scenes[closest()].cloneNode(true)
+      copy.firstElementChild.style.scale = getComputedStyle(scenes[closest()].firstElementChild).scale
+      copy.classList.add('leaving')
+      copy.setAttribute('aria-hidden','true')
+      rail.after(copy)
+      const exit = copy.animate([
+        {opacity:1,transform:'none'},
+        {opacity:0,transform:'translateX('+(-Math.sign(distance)*15)+'%)'},
+      ],{duration:420,easing:'cubic-bezier(.27,.69,.32,1)'})
+      exit.onfinish = () => copy.remove()
+    }
+    announce(index)
+    if (!visible || motion.matches || far || Math.abs(distance)<1) {
+      rail.scrollTo({left,behavior:'instant'})
+      settled()
+    } else {
+      rail.classList.add('settling')
+      destination = index
+      rail.scrollTo({left,behavior:'smooth'})
+    }
+    schedule()
+  }
+
+  bindDrag(rail,(left,speed) => {
+    const momentum = motion.matches ? 0 : Math.max(-.55,Math.min(.55,speed*190/width))
+    go(Math.max(0,Math.min(last,Math.round(left/width+momentum))),true)
+  })
+  section.querySelector('.world-prev').addEventListener('click',() => go(current === 0 ? last : current-1))
+  section.querySelector('.world-next').addEventListener('click',() => go(current === last ? 0 : current+1))
+  motion.addEventListener('change',() => {
+    ghost?.remove()
+    rail.scrollTo({left:current*width,behavior:'instant'})
+    settled()
+    schedule()
+  })
+  new ResizeObserver(() => {
+    if (rail.clientWidth === width) return
+    width = rail.clientWidth
+    rail.scrollTo({left:current*width,behavior:'instant'})
+    settled()
+    schedule()
+  }).observe(rail)
+  return go
+}
+
 export function mountWorlds(motion, chooseWorld) {
-  const tabs = document.querySelector('.worlds')
-  const panel = document.querySelector('#game-tools')
   const section = document.querySelector('#strumenti')
-  const atlas = document.querySelector('.atlas')
-  let selected = -1
+  const tabs = section.querySelector('.worlds')
+  const panel = section.querySelector('#game-tools')
+  const book = section.querySelector('.grimoire')
+  let selected = -1, turnPage
+  let reading = false
+  new IntersectionObserver(([entry]) => { reading = entry.isIntersecting }).observe(panel)
+  motion.addEventListener('change',() => {
+    if (motion.matches) for (const effect of panel.getAnimations({subtree:true})) effect.cancel()
+  })
   const buttons = games.map((game, i) => {
     const button = document.createElement('button')
     button.id = 'game-' + game.id
@@ -54,11 +225,10 @@ export function mountWorlds(motion, chooseWorld) {
     button.setAttribute('role','tab')
     button.setAttribute('aria-controls',panel.id)
     button.style.setProperty('--tone',game.color)
-    button.style.setProperty('--position',i)
     button.innerHTML = `
       <span class="art-set ${game.portrait}" aria-hidden="true"></span>
       <span class="world-name">${game.name}</span>`
-    button.addEventListener('click', () => activate(i))
+    button.addEventListener('click', () => go(i))
     tabs.append(button)
     return button
   })
@@ -68,6 +238,7 @@ export function mountWorlds(motion, chooseWorld) {
     const game = games[index]
     const path = base + game.id + '/'
     section.style.setProperty('--accent',game.color)
+    document.querySelector('.masthead').style.setProperty('--chapter-color',game.color)
     buttons.forEach((button,i) => {
       button.setAttribute('aria-selected', i === index)
       button.tabIndex = i === index ? 0 : -1
@@ -78,35 +249,42 @@ export function mountWorlds(motion, chooseWorld) {
       <div class="game-intro">
         <h3>${game.name} <span>${game.edition}</span></h3>
         <p>${game.text}</p>
-        <a class="text-link ending-link" href="#destino">Scopri il tuo finale ${arrow}</a>
       </div>
       <div class="tool-links">
         <a href="${path}scheda/" ${external}>Scheda personaggio ${arrow}</a>
         <a href="${path}${game.path}/" ${external}>${game.tool} ${arrow}</a>
         <a href="${path}${dice}" ${external}>Tiradadi 3D ${arrow}</a>
-      </div>`
-    if (selected >= 0 && !motion.matches) {
-      const dx = Math.sign(index-selected)*8
-      for (const node of panel.children) {
-        node.animate([
-          { opacity: .8, transform: 'translateX('+dx+'px)' },
+      </div>
+      <a class="text-link ending-link" href="#destino">Scopri il tuo finale ${arrow}</a>`
+    if (selected >= 0 && !motion.matches && reading) {
+      const from = matchMedia('(max-width:760px)').matches ? 'translateY(-8px)' : 'translateX(19px)'
+      panel.querySelectorAll('.game-intro,.tool-links a').forEach((item,i) => {
+        item.animate([
+          { opacity: .68, transform: from },
           { opacity: 1, transform: 'none' },
-        ], { duration: 220, easing: 'ease-out' })
-      }
+        ], { duration: 390, delay: i*58, easing: 'cubic-bezier(.15,.7,.25,1)', fill: 'backwards' })
+      })
     }
     selected = index
+    turnPage?.(index)
     chooseWorld(game)
   }
 
-  function activate(index) {
-    select(index)
-    if (panel.getBoundingClientRect().bottom > innerHeight) {
-      panel.scrollIntoView({ block: 'nearest', behavior: motion.matches ? 'instant' : 'smooth' })
-    }
-  }
+  const go = mountPanorama(section,motion,select)
+  go(0)
+  tabs.classList.add('onstage')
+  const near = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return
+    near.disconnect()
+    import('./grimoire.js').then(({ mountGrimoire }) => {
+      turnPage = mountGrimoire(book,games,motion,go)
+      turnPage(selected)
+    }).catch(() => book.classList.add('unavailable'))
+  }, {rootMargin:'950px 0px'})
+  near.observe(book)
 
-  // Touch pointers are implicitly captured. Let the browser cancel a swipe
-  // for vertical scrolling or pinch zoom, and leave all links untouched.
+  // Swiping on the description also turns the book. Its links and the
+  // browser's vertical pan and pinch gestures remain independent.
   let start
   panel.addEventListener('pointerdown', event => {
     start = event.pointerType === 'touch' && event.isPrimary && event.target.closest('.game-intro :is(h3,p)')
@@ -119,96 +297,20 @@ export function mountWorlds(motion, chooseWorld) {
     const dy = start.y-event.clientY
     start = null
     if (Math.abs(dx) < Math.max(50,Math.abs(dy)*1.5)) return
-    select((selected+Math.sign(dx)+games.length)%games.length)
+    go((selected+Math.sign(dx)+games.length)%games.length)
   })
 
-  tabs.addEventListener('keydown', event => {
+  function navigate(event) {
     if (event.altKey || event.ctrlKey || event.metaKey) return
-    const wrapped = matchMedia('(max-width: 760px)').matches
     const target = {
       ArrowRight: selected + 1, ArrowLeft: selected - 1,
-      ArrowDown: wrapped ? selected + 3 : undefined,
-      ArrowUp: wrapped ? selected - 3 : undefined,
       Home: 0, End: games.length - 1,
     }[event.key]
     if (target === undefined) return
     event.preventDefault()
-    select((target+games.length)%games.length)
-    buttons[selected].focus()
-  })
-  select(0)
-
-  // Prepare the first frame before the observer fires. Once seen, the
-  // portraits and book stay in place even when scrolling back up.
-  if (!motion.matches) {
-    tabs.classList.add('arriving')
-    atlas.classList.add('arriving')
+    go((target+games.length)%games.length)
+    if (event.currentTarget === tabs) buttons[selected].focus({preventScroll:true})
   }
-  tabs.addEventListener('focusin', () => tabs.classList.remove('arriving'), { once: true })
-  motion.addEventListener('change', () => {
-    if (!motion.matches) return
-    tabs.classList.remove('arriving')
-    atlas.classList.remove('arriving')
-    for (const animation of panel.getAnimations({ subtree: true })) animation.cancel()
-  })
-
-  const animateBook = illuminate(atlas.querySelector('canvas'), motion)
-  const watch = new IntersectionObserver(entries => {
-    for (const {target, isIntersecting} of entries) {
-      if (target === atlas) animateBook(isIntersecting)
-      if (!isIntersecting) continue
-      target.classList.add('onstage')
-      if (target === tabs) watch.unobserve(tabs)
-    }
-  })
-  watch.observe(tabs)
-  watch.observe(atlas)
-}
-
-// A pair of particle streams curls around the spires, in front of and behind
-// the central tower. Depth controls speed, brightness and apparent scale.
-function illuminate(canvas, motion) {
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return () => {}
-  canvas.width = 1200
-  canvas.height = 800
-  const dust = Array.from({length: 135}, (_,i) => ({
-    seed: Math.random(), direction: i%2 ? 1 : -1,
-    period: 7+Math.random()*7, shift: Math.random()*.6, size: .6+Math.random()*1.7,
-  }))
-  const spark = ctx.createRadialGradient(0,0,0,0,0,1)
-  spark.addColorStop(0, '#fffce6')
-  spark.addColorStop(.14, '#ffe6ad')
-  spark.addColorStop(.3, '#ffc86b85')
-  spark.addColorStop(1, '#ffb75400')
-  ctx.globalCompositeOperation = 'lighter'
-  ctx.fillStyle = spark
-  let frame = 0, inView = false
-  function render(now) {
-    frame = 0
-    if (!inView || document.hidden || motion.matches || document.querySelector('dialog[open]')) return
-    ctx.clearRect(0,0,1200,800)
-    for (const d of dust) {
-      const t = (now/1000/d.period + d.seed)%1
-      const angle = t*9 + d.shift + d.direction*Math.PI/2
-      const z = Math.cos(angle)
-      const r = (335 - 260*t)*(.8+d.shift*.65)
-      const x = 600 + Math.sin(angle)*r
-      const y = 520 - t*550 + z*r*.21
-      if (z < 0 && Math.abs(600-x) < 225*(1-t)) continue
-      const scale = d.size*(3.3+1.5*z)
-      ctx.setTransform(scale,0,0,scale,x,y)
-      ctx.globalAlpha = Math.sin(t*Math.PI)*(.58+.33*Math.sin(53*t+d.period))
-      ctx.fillRect(-1,-1,2,2)
-    }
-    ctx.resetTransform()
-    frame = requestAnimationFrame(render)
-  }
-  function resume() {
-    if (!frame && inView && !motion.matches) frame = requestAnimationFrame(render)
-  }
-  motion.addEventListener('change',resume)
-  document.addEventListener('visibilitychange',resume)
-  document.addEventListener('close',resume,true)
-  return visible => { inView = visible; resume() }
+  tabs.addEventListener('keydown',navigate)
+  section.querySelector('.world-rail').addEventListener('keydown',navigate)
 }
