@@ -62,7 +62,7 @@ function mountPanorama(section, motion, onSelection) {
   const rail = section.querySelector('.world-rail')
   const count = section.querySelector('.world-number b')
   const status = section.querySelector('.world-status')
-  const climate = mountClimate(section.querySelector('.weather'),motion)
+  const climate = mountClimate(rail,motion)
   const scenes = games.map(game => {
     const scene = document.createElement('div')
     scene.className = 'world-scene scene-' + game.id
@@ -70,7 +70,7 @@ function mountPanorama(section, motion, onSelection) {
     const title = game.id === 'dnd' ? 'Dungeons <em>&amp; Dragons</em>'
       : game.id === 'cyberpunk' ? 'Cyberpunk <em>RED</em>' : game.name
     scene.innerHTML = `
-      <div class="world-paint"></div>
+      <div class="world-paint"><div class="world-art"></div></div>
       <div class="world-caption">
         <div class="eyebrow"><i class="flourish"></i>I sei mondi &nbsp; / &nbsp; ${game.genre}</div>
         <h2>${title}</h2>
@@ -100,7 +100,7 @@ function mountPanorama(section, motion, onSelection) {
     scenes.forEach((scene,i) => scene.setAttribute('aria-hidden',i !== index))
     count.textContent = String(index+1).padStart(2,'0')
     status.textContent = 'Mondo '+(index+1)+' di '+games.length+'. '+games[index].name
-    climate(games[index].id)
+    climate(games[index].id,scenes[index].firstElementChild)
     onSelection(index)
   }
 
@@ -163,7 +163,8 @@ function mountPanorama(section, motion, onSelection) {
       // Jump directly between distant chapters without flashing four
       // intervening worlds. Slide the previous scene out over the new one.
       const copy = ghost = scenes[closest()].cloneNode(true)
-      copy.firstElementChild.style.scale = getComputedStyle(scenes[closest()].firstElementChild).scale
+      copy.querySelector('.weather')?.remove()
+      copy.querySelector('.world-art').style.scale = getComputedStyle(scenes[closest()].querySelector('.world-art')).scale
       copy.classList.add('leaving')
       copy.setAttribute('aria-hidden','true')
       rail.after(copy)

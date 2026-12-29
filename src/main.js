@@ -179,6 +179,7 @@ stage.addEventListener('focusin', e => {
 })
 
 let active = -1, travel = 0, visible = false, draw, frame = 0
+let worldsAligned = false, navOffset = 0
 let target = 0, follow = 0, view = 0, stageHeight = 0, screenWidth = 0, offset = 0
 let dirty = true, realign = true
 let x = 0, y = 0, aimX = 0, aimY = 0, last = 0, age = 0
@@ -318,11 +319,16 @@ function measure() {
   }
   if (stageHeight !== height || screenWidth !== width) {
     realign = true
+    navOffset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)
+    // Rotation reflows the tavern above the panorama. Keep a docked scene
+    // under the menu without pulling readers back from a partial scroll.
+    if (worldsAligned && screenWidth !== width) chapters[2].scrollIntoView({behavior:'instant'})
     stageHeight = height
     screenWidth = width
     measureCrop()
     stage.closest('.opening').style.setProperty('--stage-height',height+'px')
   }
+  worldsAligned = Math.abs(rects[2].top-navOffset) < 3
   view = Math.min(stageHeight,h)
   offset = rects[1].top
   target = reduce ? 0 : clamp(1-offset/view)
@@ -332,6 +338,9 @@ function measure() {
   }
   visible = !reduce && (offset > 0 || travel < 1)
   stage.parentElement.classList.toggle('in-view',visible)
+  // WebKit can keep compositing the two wide sticky surfaces behind later
+  // chapters. Restore them a full viewport before returning to the portal.
+  stage.classList.toggle('distant',offset < -view)
   embers.hidden = reduce
   if (reduce) foreground.style.transform = landscape.style.transform = ''
   if (!visible) {
@@ -397,3 +406,17 @@ motion.addEventListener('change', () => { realign = true; requestUpdate() })
 new ResizeObserver(requestUpdate).observe(document.body)
 document.fonts.ready.then(requestUpdate)
 measure()
+
+// WebKit can resolve the initial fragment against fallback font metrics.
+// Leave scroll restoration and any manual navigation alone.
+if (['#strumenti','#giochi'].includes(location.hash) && performance.getEntriesByType('navigation')[0]?.type === 'navigate') {
+  const anchor = location.hash
+  const input = new AbortController()
+  for (const type of ['pointerdown','wheel','keydown','touchstart']) {
+    addEventListener(type,() => input.abort(),{ passive:true,signal:input.signal })
+  }
+  document.fonts.ready.then(() => requestAnimationFrame(() => {
+    if (!input.signal.aborted && location.hash === anchor) chapters[2].scrollIntoView({behavior:'instant'})
+    input.abort()
+  }))
+}

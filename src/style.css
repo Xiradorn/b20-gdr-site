@@ -142,6 +142,7 @@ nav a[aria-current]::after { opacity: 1 }
   scale: 1.03;
   will-change: transform;
 }
+.hero-stage.distant .hero-plane { visibility: hidden }
 .foreground { z-index: -1; pointer-events: none }
 .painting { width: 100%; height: auto }
 .dragon-eye, .blade { position: absolute; translate: -50% -50%; pointer-events: none }

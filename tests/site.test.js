@@ -547,6 +547,45 @@ test('I mondi scorrono col dito, snap laterale e scorrimento verticale indipende
   assert.equal(await p.locator('.world-rail').evaluate(el => el.scrollLeft),390)
 })
 
+test('I riflessi seguono i sei dipinti, si fermano e ripartono sul mondo scelto', async t => {
+  const page = await open(t,1366,800,{webgl:false,duringIntro:true})
+  await page.keyboard.press('Escape')
+  await reach(page,'#strumenti')
+  // Sample the clasp, ruby, lantern, collar, eye and torch on the artwork,
+  // independently of the weather layer's projection and its pixel budget.
+  const points = { dnd:[674,245], vampire:[724,181], dishonored:[272,313],
+    cyberpunk:[683,271], werewolf:[613,124], hunter:[498,379] }
+  for (const [id,point] of Object.entries(points)) {
+    await page.locator('#game-'+id).click()
+    await page.waitForFunction(({id,point:[x,y]}) => {
+      const scene = document.querySelector('.scene-'+id+'[aria-hidden=false]')
+      const canvas = scene?.querySelector('.weather')
+      if (!canvas || document.querySelector('.world-scene.leaving')) return false
+      const box = canvas.getBoundingClientRect()
+      const art = scene.querySelector('.world-art').getBoundingClientRect()
+      const u = (art.left-box.left + x*art.width/860)/box.width
+      const v = (art.top-box.top + y*art.width/860 + .08*(art.height-art.width*941/1672))/box.height
+      const patch = canvas.getContext('2d').getImageData(u*canvas.width-2,v*canvas.height-2,5,5)
+      return patch.data.some((value,i) => i%4===3 && value>22)
+    },{id,point})
+  }
+  const layer = page.locator('.weather')
+  assert.equal(await layer.count(),1)
+  const before = await layer.evaluate(c => c.toDataURL())
+  await page.waitForFunction(old => document.querySelector('.weather').toDataURL()!==old,before)
+  const ink = expected => {
+    const c = document.querySelector('.weather')
+    return c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(Boolean) === expected
+  }
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.waitForFunction(ink,false)
+  await page.locator('#game-vampire').click()
+  assert.ok(await page.evaluate(ink,false))
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await page.waitForFunction(ink,true)
+  await page.locator('.scene-vampire .weather').waitFor()
+})
+
 test('Il mouse sfoglia i mondi, i salti diretti conservano la selezione al ridimensionamento', async t => {
   const p = await open(t,1366,800,{webgl:false})
   await reach(p,'#strumenti')

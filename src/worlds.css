@@ -73,7 +73,7 @@
   height: max(610px,100svh - var(--nav-offset));
   background: #070e10;
 }
-.world-rail, .weather, .world-scene::after, .world-paint {
+.world-rail, .weather, .world-scene::after, .world-paint, .world-art {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -115,12 +115,12 @@
 .scene-cyberpunk { --painting: url('/art/world-cyberpunk.webp') }
 .scene-werewolf { --painting: url('/art/world-werewolf.webp') }
 .scene-hunter { --painting: url('/art/world-hunter.webp') }
-.world-paint {
-  z-index: -2;
+.world-paint { z-index: -2 }
+.world-art {
   background: 66% 8% / cover no-repeat;
   transform-origin: 72% 20%;
 }
-.prepared .world-paint, .leaving .world-paint { background-image: var(--painting) }
+.prepared .world-art, .leaving .world-art { background-image: var(--painting) }
 .world-scene::before {
   content: '';
   position: absolute;
@@ -240,8 +240,8 @@
 .worlds button:is([aria-selected=true],:hover) .art-set::before { scale: 1.06 }
 .world-name { font: 700 clamp(10px,1.04vw,21px)/1.24 Cinzel,Georgia,serif; text-align: left; text-wrap: balance }
 @media (prefers-reduced-motion:no-preference) {
-  .world-rail .world-paint { transition: scale 1.6s ease-out }
-  .world-rail.in-view .world-scene[aria-hidden=false] .world-paint { scale: 1.055; transition-duration: 15s }
+  .world-rail .world-art { transition: scale 1.6s ease-out }
+  .world-rail.in-view .world-scene[aria-hidden=false] .world-art { scale: 1.055; transition-duration: 15s }
 }
 
 .spellbook {
@@ -310,7 +310,8 @@
     --nav-gap: 23px;
     height: max(500px,100svh - var(--nav-offset));
   }
-  .world-paint { height: 64%; background-position: 76% 10% }
+  .world-paint { height: 64% }
+  .world-art { background-position: 76% 10% }
   .world-scene::after {
     background: linear-gradient(transparent 12%,#080e1014 22%,#080e1090 40%,var(--ink) 63%),
       linear-gradient(90deg,#080e1055,transparent 62%);
@@ -383,7 +384,8 @@
     --nav-row: 54px;
     height: max(318px,100svh - var(--nav-offset));
   }
-  .world-paint { height: 100%; background-position: 70% 8% }
+  .world-paint { height: 100% }
+  .world-art { background-position: 70% 8% }
   .world-scene::after {
     background: linear-gradient(90deg, #040b0cc4, #070e10a8 39%,transparent 68%),
       linear-gradient(transparent 27%,var(--ink) 98%);

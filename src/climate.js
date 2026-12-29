@@ -1,8 +1,14 @@
-// One transparent weather layer for the whole panorama. Positions follow the
-// visible part of the artwork, which is much shorter on portrait screens.
-export function mountClimate(canvas, motion) {
+import { sceneLights } from './scene-lights.js'
+
+// Move one layer between paintings at zero opacity, inside the parallax
+// wrapper but outside the slowly zooming surface.
+export function mountClimate(rail, motion) {
+  const canvas = document.createElement('canvas')
+  canvas.className = 'weather'
+  canvas.setAttribute('aria-hidden','true')
   const ctx = canvas.getContext('2d')
   if (!ctx) return () => {}
+  const lights = sceneLights(ctx)
 
   const { cos, sin, PI } = Math
   const clamp = n => Math.min(1, Math.max(0, n))
@@ -188,30 +194,43 @@ export function mountClimate(canvas, motion) {
   }
 
   const worlds = { dnd, vampire, dishonored, cyberpunk, werewolf, hunter }
-  let draw = dnd, target = dnd
+  let current, target, painting, art, scale, left, top
   let frame = 0, last = 0, visible = false
+  function clear() {
+    ctx.resetTransform()
+    ctx.clearRect(0,0,canvas.width,canvas.height)
+  }
+  function activate() {
+    current = target
+    painting.append(canvas)
+    art = getComputedStyle(painting.querySelector('.world-art'))
+    time = 0
+  }
   function render(now) {
     frame = requestAnimationFrame(render)
     const dt = Math.min(48,now-last)/1000
     if (dt<.014) return
     last = now
     time += dt
-    if (target!==draw) {
+    if (target!==current) {
       fade = Math.max(0,fade-dt*6)
-      if (!fade) draw = target
+      if (!fade) activate()
     } else fade = Math.min(1,fade+dt*4)
-    ctx.resetTransform()
-    ctx.clearRect(0,0,canvas.width,canvas.height)
-    draw()
+    clear()
+    if (!fade) return
+    // Zoom only the registered details around the same 72% 20% origin as
+    // the CSS artwork. Resampling the whole canvas each frame stalls Chromium.
+    const zoom = parseFloat(art.scale) || 1
+    ctx.setTransform(scale*zoom,0,0,scale*zoom,
+      left*zoom+canvas.width*.72*(1-zoom),top*zoom+canvas.height*.2*(1-zoom))
+    lights[current](time,fade)
+    worlds[current]()
   }
   function sync() {
     if (!visible || !w || !h || motion.matches || document.hidden || document.querySelector('dialog[open]')) {
       cancelAnimationFrame(frame)
       frame = last = 0
-      if (motion.matches) {
-        ctx.resetTransform()
-        ctx.clearRect(0,0,canvas.width,canvas.height)
-      }
+      if (motion.matches) clear()
     } else if (!frame) {
       frame = requestAnimationFrame(render)
     }
@@ -219,23 +238,33 @@ export function mountClimate(canvas, motion) {
   new ResizeObserver(([entry]) => {
     const { width, height } = entry.contentRect
     w = width
-    small = w<=760
-    h = height*(small ? .61 : 1)
-    ratio = Math.min(devicePixelRatio,1.35,Math.sqrt((small ? 420000 : 860000)/Math.max(1,w*height)))
+    h = height
+    small = h < rail.clientHeight - 1
+    ratio = Math.min(devicePixelRatio,1.35,Math.sqrt((w<=760 ? 420000 : 860000)/Math.max(1,w*h)))
     canvas.width = Math.round(w*ratio)
-    canvas.height = Math.round(height*ratio)
+    canvas.height = Math.round(h*ratio)
+    // Match CSS background-size: cover at its actual background-position.
+    // All six paintings are 1672 × 941, traced at a width of 860 units.
+    const artHeight = 860*941/1672
+    scale = Math.max(canvas.width/860,canvas.height/artHeight)
+    left = (canvas.width-860*scale)*parseFloat(art.backgroundPositionX)/100
+    top = (canvas.height-artHeight*scale)*parseFloat(art.backgroundPositionY)/100
     sync()
   }).observe(canvas)
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting
     sync()
-  }).observe(canvas)
+  }).observe(rail)
   motion.addEventListener('change',sync)
   document.addEventListener('visibilitychange',sync)
   const dialogs = new MutationObserver(sync)
   for (const modal of document.querySelectorAll('dialog')) dialogs.observe(modal,{ attributeFilter:['open'] })
-  return id => {
-    target = worlds[id] ?? dnd
-    if (!frame) draw = target
+  return (id, paint) => {
+    target = id
+    painting = paint
+    if (!frame) {
+      clear()
+      activate()
+    }
   }
 }

@@ -149,7 +149,8 @@ export function mountVoyage(motion) {
   function flight() {
     const exit = (scroll-roomY)/roomHeight
     const lift = ease(mobile ? .02 : .16, mobile ? .21 : .84, exit)
-    const sky = ease(.15,-.26,(worldY-scroll)/h)
+    const horizon = (worldY-scroll)/h
+    const sky = ease(.15,-.26,horizon)
     // Stay in the outside margin at text height. Arc briefly into the
     // portrait when the next world comes into view.
     const margin = {
@@ -178,6 +179,12 @@ export function mountVoyage(motion) {
     const crest = Math.sin(sky*Math.PI)
     margin.x -= crest*w*(mobile ? .068 : .063)
     margin.y -= crest*h*.06
+    // At the portrait crop the jewellery touches the right edge. Fly above
+    // it while the panorama is docked, then rejoin the path to the book.
+    if (mobile && h>w) {
+      const rise = ease(.44,.15,horizon)*(1-ease(.02,-.25,horizon))
+      margin.y = lerp(margin.y,Math.max(98,h*.14),rise)
+    }
     margin.size *= 1+.46*crest
     margin.angle += turn*sky
 

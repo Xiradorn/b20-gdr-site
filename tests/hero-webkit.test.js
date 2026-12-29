@@ -6,10 +6,10 @@ import { webkit } from 'playwright'
 
 const skip = !existsSync(webkit.executablePath()) && 'Per provare WebKit esegui npx playwright install webkit'
 
-test('WebKit mobile, la hero riparte dopo rotazione, movimento ridotto e ritorno dalla taverna', { skip }, async t => {
+const portrait = { width: 390, height: 844 }
+async function mobilePage(t, fragment = '') {
   const browser = await webkit.launch()
   t.after(() => browser.close())
-  const portrait = { width: 390, height: 844 }
   const page = await browser.newPage({
     viewport: portrait, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'no-preference',
   })
@@ -25,7 +25,13 @@ test('WebKit mobile, la hero riparte dopo rotazione, movimento ridotto e ritorno
     }
     return route.abort()
   })
-  await page.goto(pathToFileURL('preview/B20.html').href)
+  await page.goto(pathToFileURL('preview/B20.html').href+fragment)
+  t.after(() => assert.deepEqual(errors, []))
+  return page
+}
+
+test('WebKit mobile, la hero riparte dopo rotazione, movimento ridotto e ritorno dalla taverna', { skip }, async t => {
+  const page = await mobilePage(t)
   await page.touchscreen.tap(195, 422)
   await page.locator('#prologue').waitFor({ state: 'detached' })
   const cast = page.locator('.hero-stage.casting')
@@ -74,5 +80,34 @@ test('WebKit mobile, la hero riparte dopo rotazione, movimento ridotto e ritorno
   await page.locator('#headline').waitFor()
   const camera = await page.locator('.landscape').evaluate(el => el.style.transform)
   await page.waitForFunction(before => document.querySelector('.landscape').style.transform !== before, camera)
-  assert.deepEqual(errors, [])
+})
+
+test('WebKit mobile, i sei mondi restano allineati dopo salti rapidi e rotazione', { skip }, async t => {
+  const page = await mobilePage(t,'#strumenti')
+  await page.evaluate(() => document.fonts.ready)
+  const aligned = width => page.waitForFunction(w => {
+    const rail = document.querySelector('.world-rail')
+    const offset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)
+    return rail.clientWidth === w && Math.abs(rail.getBoundingClientRect().top-offset)<2
+  },width)
+  await aligned(portrait.width)
+  await page.locator('.hero-stage.distant').waitFor({state:'attached'})
+  await page.evaluate(() => {
+    for (const id of ['hunter','vampire','werewolf','dishonored']) {
+      document.querySelector('#game-'+id).click()
+    }
+  })
+  await page.setViewportSize({width:667,height:375})
+  await aligned(667)
+  await page.locator('.world-scene.leaving').first().waitFor({state:'detached'})
+  await page.waitForFunction(() => {
+    const rail = document.querySelector('.world-rail')
+    const canvas = rail.querySelector('.scene-dishonored .weather')
+    return canvas && canvas.clientHeight === rail.clientHeight && rail.scrollLeft === 2*rail.clientWidth
+  })
+  assert.equal(await page.locator('.weather').count(),1)
+  await page.setViewportSize(portrait)
+  await aligned(portrait.width)
+  await page.locator('.masthead .brand').tap()
+  await page.waitForFunction(() => !scrollY && getComputedStyle(document.querySelector('.landscape')).visibility === 'visible')
 })
