@@ -142,7 +142,7 @@ function ward(ctx,t,aim,halo) {
   ctx.globalAlpha = enter*fade
   ctx.beginPath()
   ring(117,0)
-  ctx.fillStyle = '#261a1880'
+  ctx.fillStyle = '#261a1852'
   ctx.fill()
   ctx.strokeStyle = '#fff2b0'
   ctx.lineWidth = 2.2
@@ -199,8 +199,8 @@ function ward(ctx,t,aim,halo) {
   }
   ctx.globalCompositeOperation = 'lighter'
   ctx.fillStyle = halo
-  glow(ctx,0,0,115,impact*.78,.95)
-  glow(ctx,0,0,48,impact)
+  glow(ctx,0,0,115,impact*.59,.95)
+  glow(ctx,0,0,48,impact*.74)
   glow(ctx,0,0,140,impact*.8,.036)
   for (let i=0; i<6; i++) {
     const a = spin + i*tau/6
@@ -224,7 +224,7 @@ function flame(ctx,t) {
   }
 }
 
-export function makeWard(landscape) {
+export function makeWard(foreground) {
   const canvas = document.createElement('canvas')
   const ctx = canvas.getContext('2d')
   if (!ctx) return () => {}
@@ -235,14 +235,14 @@ export function makeWard(landscape) {
   canvas.className = 'ward'
   canvas.setAttribute('aria-hidden','true')
   canvas.style.cssText = `position:absolute;pointer-events:none;left:${left/1672*100}%;top:${top/941*100}%;width:${width/1672*100}%;height:${height/941*100}%`
-  landscape.append(canvas)
+  foreground.append(canvas)
   ctx.setTransform(scale,0,0,scale,-left*scale,-top*scale)
   const halo = ctx.createRadialGradient(0,0,0,0,0,1)
   halo.addColorStop(0,'#fffada')
   halo.addColorStop(.14,'#ffd77c')
   halo.addColorStop(.46,'#ff942969')
   halo.addColorStop(1,'#ff610000')
-  let visible = false, opacity = 1
+  let visible = false, opacity
   return (time,travel,aim,fallback) => {
     const active = time>0 && time<4.9 && travel<.3
     if (visible !== active) {
@@ -251,7 +251,7 @@ export function makeWard(landscape) {
     }
     if (!active) return
     ctx.clearRect(left,top,width,height)
-    const light = 1-smooth(.1,.30,travel)
+    const light = (fallback ? 1 : .86)*(1-smooth(.1,.30,travel))
     if (light !== opacity) canvas.style.opacity = opacity = light
     ctx.fillStyle = halo
     ctx.globalCompositeOperation = 'lighter'

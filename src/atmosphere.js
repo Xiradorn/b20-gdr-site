@@ -1,7 +1,7 @@
+import { windVertex, windFragment, windMesh } from './wind.js'
 import { breath, cinders } from './dragon.js'
 
-// The painting is static. A separate GPU pass adds turbulent mist and
-// projects sparks through a moving camera, so the sky stays sharp on mobile.
+// Project light, mist and sparks over the detailed painting and animated meshes.
 const vaporVertex = `#version 300 es
 out vec2 uv;
 uniform bool transposeView;
@@ -27,10 +27,39 @@ float fbm(vec2 p){
   return .54*noise(p) + .27*noise(r*p) + .14*noise(r*r*p) + .05*noise(r*r*r*p);
 }
 ${breath}
+// Two drifting strata in the openings between the wing, spires and jaw.
+// The high bank scatters the sunlight. Lower streamers pass the waterfall.
+float opening(vec2 p, vec2 radii) {
+  vec2 q = p/radii;
+  return max(0.,1.-dot(q,q));
+}
+vec4 clouds(vec2 p) {
+  if (p.y < 115. || p.y > 690. || p.x < 390.) return vec4(0.);
+  float high = max(opening(p-vec2(700.,293.),vec2(268.,125.)),
+                   opening(p-vec2(994.,306.),vec2(130.,84.)));
+  high = max(high, opening(p-vec2(1332.,421.),vec2(104.,60.)));
+  float low = max(opening(p-vec2(747.,567.),vec2(327.,88.)),
+                  opening(p-vec2(1468.,587.),vec2(231.,97.)));
+  float mask = max(high,low);
+  if (mask<=0.) return vec4(0.);
+  bool nearBank = low > high;
+  vec2 wind = nearBank ? vec2(19.,2.8) : vec2(8.5,1.1);
+  vec2 q = (p+time*wind)/(nearBank ? vec2(93.,50.) : vec2(86.,71.));
+  float turbulence = noise(q*.63+vec2(.036*time,0.));
+  float mass = fbm(q+vec2(turbulence,1.3*turbulence-.047*time));
+  float fluff = smoothstep(.34,.7,mass);
+  float rim = smoothstep(.49,.69,mass) * (1.-smoothstep(.69,.85,mass));
+  vec3 pearl = nearBank ? vec3(.79,.81,.78) : vec3(1.,.88,.64);
+  vec3 shadow = nearBank ? vec3(.16,.22,.24) : vec3(.19,.21,.23);
+  float backlight = smoothstep(634.,995.,p.x);
+  float silver = (nearBank ? .83 : .42+.5*backlight)*fluff;
+  vec3 light = mix(shadow,pearl,silver)+.14*rim;
+  return vec4(light,mask*mask*(.07+.24*fluff+.05*rim));
+}
+
 // Shafts radiating from the break in the clouds, in painting coordinates.
 // The bands drift through each other as the clouds move across the light.
-float sunlight(vec2 point) {
-  vec2 q = ((point-landscape.xy)/landscape.zw - vec2(.575,.272))*vec2(1672.,941.);
+float sunlight(vec2 q) {
   if (abs(q.x)>350. || q.y < -115. || q.y>370.) return 0.;
   float t = time*.34;
   float bloom = max(0.,1.-length(q*vec2(.006,.009)));
@@ -41,21 +70,29 @@ float sunlight(vec2 point) {
   return (.46*bloom + mask*band*smoothstep(.35,.91,rays)*.46)
     *(.59-.36*cos(time*.72))*(1.-.68*smoothstep(0.,.625,travel));
 }
-void main() {
-  vec2 p = (uv - vec2(.68,.42))*vec2(aspect,1.);
-  p *= 1. - .43*travel;
+float mistDensity(vec2 p) {
+  if (p.y > .46) return 0.;
   float t = time*.078;
   vec2 field = p*vec2(4.,13.);
   float n = fbm(field*.86 + vec2(t,.1*t));
   float wisps = fbm(field + vec2(n-t*1.6,n*.8+t*.4));
   float bank = exp(-17.*pow(abs(p.y+.12-.14*(n-.5)),2.));
-  float weight = smoothstep(.33,.85,wisps)*bank*(.145+.28*travel);
+  return smoothstep(.33,.85,wisps)*bank*(.145+.28*travel);
+}
+void main() {
+  vec2 p = (uv - vec2(.68,.42))*vec2(aspect,1.);
+  float weight = mistDensity(p*(1. - .43*travel));
   vec2 point = vec2(uv.x,1.-uv.y);
   vec4 veil = texture(shade,point);
   veil.rgb *= veil.a;
-  float sun = sunlight(point)*(1.-veil.a);
+  vec2 scene = (point-landscape.xy)/landscape.zw*vec2(1672.,941.);
+  vec4 cloud = clouds(scene);
+  float sun = sunlight(scene-vec2(961.4,255.95))*(1.-cloud.a);
+  cloud.a *= 1.-.68*smoothstep(0.,.625,travel);
   // Compose in premultiplied alpha, writing each background pixel only once.
-  color = veil + vec4(vec3(1.,.9,.63)*sun,sun);
+  color = vec4(cloud.rgb*cloud.a,cloud.a);
+  color = mix(color,vec4(1.,.9,.63,1.),sun);
+  color = veil + color*(1.-veil.a);
   vec3 mist = mix(vec3(.32,.43,.46),vec3(.86,.76,.62),uv.x);
   color = mix(color,vec4(mist,1.),weight);
   if (pulse > 0.) {
@@ -117,7 +154,7 @@ void main() {
   color = vec4(1.,.26+.32*core,.045+.17*core,(core+halo)*shine);
 }`
 
-function compile(gl, vertex, fragment) {
+function compile(gl, vertex, fragment, names = ['time','travel','aspect','wind','scale','landscape','pulse','grain','shade','transposeView']) {
   const program = gl.createProgram()
   for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
     const shader = gl.createShader(type)
@@ -133,7 +170,7 @@ function compile(gl, vertex, fragment) {
     throw Error(error)
   }
   const lookup = name => gl.getUniformLocation(program, name)
-  const vars = Object.fromEntries(['time','travel','aspect','wind','scale','landscape','pulse','grain','shade','transposeView'].map(key => [key, lookup(key)]))
+  const vars = Object.fromEntries(names.map(key => [key, lookup(key)]))
   return { program, ...vars }
 }
 
@@ -175,15 +212,20 @@ export function atmosphere(canvas) {
   tile.width = tile.height = 256
   const ctx = tile.getContext('2d',{willReadFrequently:true})
   if (!ctx) return null
-  let fog, sparks, count, factor, ready = false
-  let width, height, transposed
+  const painting = stage.querySelector('.painting')
+  let fog, sparks, wind, count, factor, ready = false
+  let textured = false
+  let width, height, transposed, feather
   function resize(w,h,initial = false) {
     // Resizing a live WebGL drawing buffer can leave a blank layer in WebKit.
     // Keep the allocation across rotation. CSS transposes the surface around
     // the top left and the shaders apply the inverse to the image and sparks.
     makeShade(gl,ctx,shade)
+    feather = Number(getComputedStyle(shade).getPropertyValue('--feather-art'))
     if (initial) {
-      const ratio = Math.min(w < 760 ? 1 : 1.25,devicePixelRatio,Math.sqrt(1400000/(w*h)))
+      // Bound the cost of the layered sky on large viewports. The artwork,
+      // lettering and foreground stay at their native resolution.
+      const ratio = Math.min(w < 760 ? 1 : 1.25,devicePixelRatio,Math.sqrt(1048576/(w*h)))
       canvas.width = Math.round(w*ratio)
       canvas.height = Math.round(h*ratio)
       gl.viewport(0,0,canvas.width,canvas.height)
@@ -196,6 +238,43 @@ export function atmosphere(canvas) {
     canvas.style.transform = transposed ? 'matrix(0,1,1,0,0,0)' : ''
     count = Math.min(475,Math.round(w*.27))
     factor = Math.min(1.55,h/670)*Math.sqrt(canvas.width*canvas.height/(w*h))
+  }
+  function setupWind() {
+    const shader = compile(gl,windVertex,windFragment,['time','pulse','landscape','transposeView','travel','painting','feather'])
+    texture(gl,gl.TEXTURE2,gl.CLAMP_TO_EDGE)
+    gl.useProgram(shader.program)
+    gl.uniform1i(shader.painting,2)
+    textured = false
+    return { ...shader,...windMesh(gl) }
+  }
+  function drawWind(time,pulse,travel,bounds) {
+    if (!wind || travel >= .43) return
+    if (!textured) {
+      if (!painting.complete || !painting.naturalWidth) return
+      gl.activeTexture(gl.TEXTURE2)
+      try {
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,painting)
+        // A failed GPU allocation reports an error without throwing.
+        textured = gl.getError() === gl.NO_ERROR
+      } catch { textured = false }
+      if (!textured) {
+        wind = null
+        return
+      }
+    }
+    // Draw behind the premultiplied sky. Only the two meshes need blending.
+    gl.enable(gl.BLEND)
+    gl.blendFunc(gl.ONE_MINUS_DST_ALPHA,gl.ONE)
+    gl.useProgram(wind.program)
+    gl.uniform1f(wind.time,time)
+    gl.uniform1f(wind.pulse,pulse)
+    gl.uniform1f(wind.travel,travel)
+    gl.uniform1i(wind.transposeView,transposed)
+    gl.uniform1i(wind.feather,feather)
+    gl.uniform4fv(wind.landscape,bounds)
+    gl.bindVertexArray(wind.mesh)
+    gl.drawElements(gl.TRIANGLES,wind.count,gl.UNSIGNED_SHORT,0)
+    gl.bindVertexArray(null)
   }
   function setup() {
     fog = compile(gl,vaporVertex,vaporFragment)
@@ -212,7 +291,7 @@ export function atmosphere(canvas) {
     gl.useProgram(fog.program)
     gl.uniform1i(fog.grain,0)
     gl.uniform1i(fog.shade,1)
-    gl.viewport(0,0,canvas.width,canvas.height)
+    try { wind = setupWind() } catch { wind = null }
     resize(stage.clientWidth,stage.clientHeight,true)
     ready = true
   }
@@ -244,6 +323,7 @@ export function atmosphere(canvas) {
       if (pass === fog) {
         gl.disable(gl.BLEND)
         gl.drawArrays(gl.TRIANGLES,0,3)
+        drawWind(time,pulse,travel,bounds)
       } else {
         gl.enable(gl.BLEND)
         gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE,gl.ONE,gl.ONE)

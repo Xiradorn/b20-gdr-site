@@ -1,5 +1,5 @@
 @media (min-aspect-ratio: 21/10) {
-  .landscape { top: 46% }
+  .hero-plane { top: 46% }
   .lead { padding-top: 5vh }
   .lead .actions { margin-top: 25px }
 }
@@ -19,7 +19,8 @@
   .shade { --shade-x: #03090cba 0%, #050b0dbe 32%, #060c0e42 60%, transparent 78%; --shade-y: #060b0de3 0%, transparent 28%, transparent 68%, #050b0df7 100% }
 }
 @media (min-width: 761px) and (max-aspect-ratio: 6/5) {
-  .landscape { width: 145%; right: -23%; top: 44% }
+  .hero-plane { width: 145%; right: -23%; top: 44% }
+  .shade { --feather-art: 1 }
   .landscape::after { content: ''; position: absolute; inset: -2px; background: linear-gradient(var(--ink),transparent 14%,transparent 70%,var(--ink)) }
   .lead { padding-top: 14vh; margin-left: 6vw }
   .lead p { max-width: 46vw }
@@ -65,7 +66,7 @@
   .portal .hero { top: min(0px, 100svh - 692px) }
   .roll { min-width: 138px }
   .hero-stage { min-height: 692px; align-items: flex-end; justify-content: center }
-  .landscape { width: max(134vw, 106svh, 720px); right: auto; left: 50%; top: 0; translate: -71% 0%; scale: 1.025; transform-origin: 71% 34% }
+  .hero-plane { width: max(134vw, 106svh, 720px); right: auto; left: 50%; top: 0; translate: -71% 0%; scale: 1.025; transform-origin: 71% 34% }
   .shade { --shade-x: transparent 0%, transparent 100%; --shade-y: #04090ce3 0%, #080e1030 11%, transparent 28%, #080e1052 41%, #080e10ed 58%, var(--ink) 70% }
   .lead { padding-top: 0; margin: 0 auto max(11.5svh, 82px); width: 100%; text-align: center; padding-inline: 5vw }
   .eyebrow { font-size: 10px; letter-spacing: .21em; gap: 13px }
@@ -129,7 +130,7 @@
 @media (max-width: 760px) and (max-height: 700px) and (orientation: portrait) {
   .hero-stage { min-height: 590px }
   .portal .hero { top: min(0px, 100svh - 590px) }
-  .landscape { width: max(107svh,635px) }
+  .hero-plane { width: max(107svh,635px) }
   .lead { margin-bottom: 65px }
   .lead p { font-size: 13px; margin-top: 11px }
   .lead .actions { margin-top: 15px }
@@ -146,12 +147,12 @@
   .hero-stage { align-items: center }
   .shade { --shade-x: #060c0eea 0%, #060c0ecc 38%, transparent 76%; --shade-y: #060b0dc9 0%, transparent 30%, transparent 65%, #070d0ef7 100% }
   .hero-stage { min-height: 545px }
-  .landscape { width: max(100%,969px); top: 50%; left: auto; right: min(0px, (100% - 969px)*.41); translate: 0 -50% }
+  .hero-plane { width: max(100%,969px); top: 50%; left: auto; right: min(0px, (100% - 969px)*.41); translate: 0 -50% }
   .portal .hero { top: min(0px, 100svh - 545px) }
 }
 @media (prefers-reduced-motion: reduce) {
   :root { scroll-behavior: auto }
   *, *::before, *::after { animation: none !important; transition: none !important }
   #community { scroll-margin-top: 0 }
-  .landscape, .lead { will-change: auto }
+  .hero-plane, .lead { will-change: auto }
 }

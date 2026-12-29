@@ -256,6 +256,55 @@ test('La fiamma segue lo scudo durante lo zoom e si spegne entrando nel portale'
   await page.locator('.threshold').waitFor({state:'visible'})
 })
 
+test('Il vento muove ala e mantello senza coprire la torre o il muso del drago', async t => {
+  const page = await open(t,1366,820,{duringIntro:true})
+  await page.keyboard.press('Escape')
+  await page.locator('.hero-stage.lit').waitFor()
+  // Compare the framebuffer immediately before and after the two mesh draws.
+  const pixels = await page.evaluate(() => new Promise(resolve => {
+    const gl = document.querySelector('#embers').getContext('webgl2')
+    const draw = gl.drawElements
+    const frames = []
+    let first
+    gl.drawElements = function (...args) {
+      const program = gl.getParameter(gl.CURRENT_PROGRAM)
+      const get = key => gl.getUniform(program,gl.getUniformLocation(program,key))
+      const time = get('time')
+      first ??= time
+      if (frames.length && time-first < .65) return draw.apply(gl,args)
+      const [x,y,w,h] = get('landscape')
+      function patch(u,v) {
+        const left = Math.floor((x+w*u/1672)*gl.drawingBufferWidth)
+        const bottom = Math.floor((1-y-h*v/941)*gl.drawingBufferHeight)
+        const rgba = new Uint8Array(8*8*4)
+        gl.readPixels(left,bottom,8,8,gl.RGBA,gl.UNSIGNED_BYTE,rgba)
+        return Array.from(rgba)
+      }
+      const sample = () => [patch(955,154),patch(1050,665),patch(953,345),patch(1148,425)]
+      const sky = sample()
+      draw.apply(gl,args)
+      frames.push(sample().map((region,i) => region.map((value,j) => value-sky[i][j])))
+      if (frames.length === 2) {
+        gl.drawElements = draw
+        resolve(frames)
+      }
+    }
+    setTimeout(() => resolve(frames),3500)
+  }))
+  assert.equal(pixels.length,2)
+  for (const [wing,cloak,tower,jaw] of pixels) {
+    assert.ok(wing.some(Boolean) && cloak.some(Boolean))
+    assert.ok(!tower.some(Boolean) && !jaw.some(Boolean))
+  }
+  assert.notDeepEqual(pixels[0][0],pixels[1][0])
+  assert.notDeepEqual(pixels[0][1],pixels[1][1])
+  const aligned = await page.evaluate(() => {
+    const planes = [...document.querySelectorAll('.hero-plane')].map(el => el.getBoundingClientRect())
+    return planes.length === 2 && ['x','y','width','height'].every(key => planes[0][key] === planes[1][key])
+  })
+  assert.ok(aligned)
+})
+
 test('La hero mantiene la luce di riserva mentre WebGL si riavvia', async t => {
   const page = await open(t, 390, 844, {duringIntro:true,hasTouch:true})
   await page.keyboard.press('Escape')

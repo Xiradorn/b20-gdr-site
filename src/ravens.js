@@ -57,7 +57,7 @@ function silhouette(ctx, phase, effort, yaw) {
   ctx.restore()
 }
 
-export function makeRavens(landscape) {
+export function makeRavens(foreground) {
   const canvas = document.createElement('canvas')
   const ctx = canvas.getContext('2d')
   if (!ctx) return () => {}
@@ -67,7 +67,7 @@ export function makeRavens(landscape) {
   canvas.height = height * 2
   canvas.style.cssText = `position:absolute;pointer-events:none;left:${left/1672*100}%;top:${top/941*100}%;width:${width/1672*100}%;height:${height/941*100}%`
   canvas.setAttribute('aria-hidden', 'true')
-  landscape.append(canvas)
+  foreground.append(canvas)
   ctx.setTransform(2, 0, 0, 2, -left * 2, -top * 2)
   ctx.fillStyle = '#191717'
   let painted = false

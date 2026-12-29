@@ -131,8 +131,9 @@ const smooth = t => clamp(t) ** 2 * (3 - 2 * clamp(t))
 const stage = find('.hero-stage')
 const lead = find('.lead')
 const landscape = find('.landscape')
-const fly = makeRavens(landscape)
-const cast = makeWard(landscape)
+const foreground = find('.foreground')
+const fly = makeRavens(foreground)
+const cast = makeWard(foreground)
 const embers = find('#embers')
 const foot = find('.footline')
 const tavern = find('.inn-frame')
@@ -263,7 +264,7 @@ function animate(now) {
     bounds[2] = crop.width*zoom/screenWidth
     bounds[3] = crop.height*zoom/stageHeight
   }
-  landscape.style.transform = 'translate3d('+pan+'px,'+lift+'px,0) scale('+zoom+')'
+  foreground.style.transform = landscape.style.transform = 'translate3d('+pan+'px,'+lift+'px,0) scale('+zoom+')'
   stage.classList.toggle('casting',pulse>0 && pulse<4.4)
   const lit = draw?.(age,travel,x,-y,pulse,bounds,screenWidth,stageHeight) ?? false
   stage.classList.toggle('lit',lit)
@@ -332,7 +333,7 @@ function measure() {
   visible = !reduce && (offset > 0 || travel < 1)
   stage.parentElement.classList.toggle('in-view',visible)
   embers.hidden = reduce
-  if (reduce) landscape.style.transform = ''
+  if (reduce) foreground.style.transform = landscape.style.transform = ''
   if (!visible) {
     cast(0,1,0,false)
     stage.classList.remove('casting','lit')
@@ -357,7 +358,7 @@ function paintPortal() {
   lead.style.transform = 'translate3d(0,' + (-92*travel) + 'px,0) scale(' + (1-.08*travel) + ')'
   foot.style.opacity = 1-smooth(travel*4.8)
   foot.style.pointerEvents = travel > .16 ? 'none' : ''
-  landscape.style.opacity = 1-smooth(travel*1.6)*.68
+  foreground.style.opacity = landscape.style.opacity = 1-smooth(travel*1.6)*.68
   const radius = Math.hypot(screenWidth,view)*.51*reveal
   const gap = Math.min(screenWidth,view)*.28
   const size = 2.45*radius + gap*(1.9-.85*reveal)
