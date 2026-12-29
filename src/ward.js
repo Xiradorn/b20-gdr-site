@@ -31,7 +31,9 @@ function trail(ctx,t) {
   ctx.globalAlpha = light
   ctx.stroke()
   if (u <= tail) return
-  // The head and tail advance independently along a cubic Bezier.
+  // Two filaments wind around the same Bezier as the core of the spell.
+  const braid = new Path2D()
+  const echo = new Path2D()
   for (let i=0; i<=48; i++) {
     const f = i/48
     const a = tail+(u-tail)*f
@@ -41,6 +43,13 @@ function trail(ctx,t) {
     const strength = f*(1-tail)
     if (!i) { ctx.beginPath(); ctx.moveTo(x,y) }
     else ctx.lineTo(x,y)
+    const spin = a*tau*2.7-t*7
+    const radius = Math.sin(Math.PI*f)*(12+13*f)
+    const dx = radius*Math.sin(spin)*a
+    const dy = radius*Math.cos(spin)
+    braid.lineTo(x+dx,y+dy)
+    echo.lineTo(x-dx,y-dy)
+    if (i%4 === 0) glow(ctx,x+dx,y+dy,6+f*4,strength)
     glow(ctx,x,y,18,strength*.16)
     if (i===48) {
       glow(ctx,x,y,54,1-tail)
@@ -51,6 +60,59 @@ function trail(ctx,t) {
   ctx.strokeStyle = '#fff2ac'
   ctx.lineWidth = 1.8
   ctx.stroke()
+  ctx.strokeStyle = '#ffc66b'
+  ctx.lineWidth = 1.15
+  ctx.globalAlpha *= .8
+  ctx.stroke(braid)
+  ctx.stroke(echo)
+}
+
+// Two lights race along the inclined rim. The trail is drawn in sections
+// so the tail thins out, and the far side catches less light.
+function orbit(ctx,spin,depth,face,radius,strength) {
+  for (let i=0; i<2; i++) {
+    const start = spin+i*Math.PI
+    ctx.strokeStyle = '#ffdb87'
+    for (let j=0; j<5; j++) {
+      const u = (j+1)/5
+      ctx.beginPath()
+      for (let k=0; k<=6; k++) {
+        const a = start - 2.26*(1-(j+k/6)/5)
+        const x = Math.cos(a)*radius
+        const perspective = 580/(580+x*depth)
+        ctx.lineTo(x*face*perspective,Math.sin(a)*radius*perspective)
+      }
+      ctx.lineWidth = .4+1.6*u
+      ctx.globalAlpha = strength*u*u
+      ctx.stroke()
+    }
+    const p = 580/(580+Math.cos(start)*radius*depth)
+    const x = Math.cos(start)*radius*face*p
+    const y = Math.sin(start)*radius*p
+    const shine = strength*p*p
+    glow(ctx,x,y,31*p,shine)
+    glow(ctx,x,y,46*p,shine,.044)
+    glow(ctx,x,y,2*p,shine,11)
+  }
+}
+
+// The engraving breaks into facets. Each has a separate launch time,
+// a tangent to the disc, and a crosswind carrying it towards the clouds.
+function scatter(ctx,t) {
+  for (let i=0; i<42; i++) {
+    const a = i*tau/42
+    const u = (t-2.85-.73*((i*.618)%1))/1.32
+    if (u<=0 || u>=1) continue
+    const r = 104+54*u
+    const x = 983+Math.cos(a+u)*r*.69+u*u*95
+    const y = 520+Math.sin(a+u-.27)*r-145*u*u
+    const alpha = smooth(312,366,y)*Math.sin(Math.PI*u)
+    const size = 4+7*(.5+.5*Math.cos(t*9+i))
+    glow(ctx,x,y,size,alpha)
+    if (i%3) continue
+    glow(ctx,x,y,1.4,alpha,10)
+    glow(ctx,x,y,10,alpha,.14)
+  }
 }
 
 // Rotate the engraving in the plane of the shield, incline that plane towards
@@ -146,6 +208,8 @@ function ward(ctx,t,aim,halo) {
     const p = 580/(580+x*depth)
     glow(ctx,x*face*p,117*size*Math.sin(a)*p,24,fade*enter)
   }
+  const energy = smooth(.75,1.48,t)*(1-smooth(2.5,3.8,t))
+  if (energy) orbit(ctx,spin+t*2.46+impact*.61,depth,face,(139+7*impact)*size,energy)
   ctx.restore()
 }
 
@@ -178,24 +242,24 @@ export function makeWard(landscape) {
   halo.addColorStop(.14,'#ffd77c')
   halo.addColorStop(.46,'#ff942969')
   halo.addColorStop(1,'#ff610000')
-  let visible = false
+  let visible = false, opacity = 1
   return (time,travel,aim,fallback) => {
-    const active = time>0 && time<4.4 && travel<.3
+    const active = time>0 && time<4.9 && travel<.3
     if (visible !== active) {
       visible = active
       canvas.style.visibility = active ? 'visible' : 'hidden'
     }
     if (!active) return
     ctx.clearRect(left,top,width,height)
-    canvas.style.opacity = 1-smooth(.1,.30,travel)
+    const light = 1-smooth(.1,.30,travel)
+    if (light !== opacity) canvas.style.opacity = opacity = light
     ctx.fillStyle = halo
     ctx.globalCompositeOperation = 'lighter'
     if (time<1.8) trail(ctx,time)
     ctx.globalCompositeOperation = 'source-over'
     ward(ctx,time,aim,halo)
-    if (fallback) {
-      ctx.globalCompositeOperation = 'lighter'
-      flame(ctx,time)
-    }
+    ctx.globalCompositeOperation = 'lighter'
+    if (fallback) flame(ctx,time)
+    if (time>2.85) scatter(ctx,time)
   }
 }

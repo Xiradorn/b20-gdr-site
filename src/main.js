@@ -202,6 +202,7 @@ function measureCrop() {
 }
 
 function approach(e) {
+  if (e.type === 'pointermove' && e.pointerType === 'touch') return
   if (loading || !visible || motion.matches || travel > .12 || e.target.closest('a,button')) return
   const scene = landscape.getBoundingClientRect()
   const u = (e.clientX-scene.left)/scene.width
@@ -241,6 +242,11 @@ function animate(now) {
     visible = false
     return
   }
+  // Once the aperture covers the viewport, only the scroll easing is needed.
+  if (travel >= .91) {
+    if (travel !== target || follow !== target) frame = requestAnimationFrame(animate)
+    return
+  }
   const ease = 1 - Math.exp(-dt/240)
   x += (aimX-x)*ease
   y += (aimY-y)*ease
@@ -251,7 +257,7 @@ function animate(now) {
   const zoom = 1+.14*entrance+.014*(1+Math.sin(age*.69))*drift+travel*.32
   const pan = x*20 + 6*drift*Math.sin(age*.55)
   const lift = y*10 + 3*drift*Math.sin(age*.87)
-  if (pulse && draw) {
+  if (draw) {
     bounds[0] = (crop.x+(1-zoom)*crop.ox+pan*crop.scale)/screenWidth
     bounds[1] = (crop.y+(1-zoom)*crop.oy+lift*crop.scale)/stageHeight
     bounds[2] = crop.width*zoom/screenWidth
@@ -259,8 +265,9 @@ function animate(now) {
   }
   landscape.style.transform = 'translate3d('+pan+'px,'+lift+'px,0) scale('+zoom+')'
   stage.classList.toggle('casting',pulse>0 && pulse<4.4)
-  cast(pulse,travel,x,!draw)
-  draw?.(age, travel, x, -y, pulse, bounds)
+  const lit = draw?.(age,travel,x,-y,pulse,bounds,screenWidth,stageHeight) ?? false
+  stage.classList.toggle('lit',lit)
+  cast(pulse,travel,x,!lit)
   if (rings && !housing.hidden) rings.draw(age,x,y)
   halo.draw(age)
   fly(age, travel)
@@ -328,7 +335,7 @@ function measure() {
   if (reduce) landscape.style.transform = ''
   if (!visible) {
     cast(0,1,0,false)
-    stage.classList.remove('casting')
+    stage.classList.remove('casting','lit')
     fly(0,1)
   }
   if (!loading && visible && draw === undefined) {
@@ -372,7 +379,7 @@ function paintPortal() {
   const zoom = 1.18-.13*reveal
   const drift = offset > 0 ? (travel-1)*3 : Math.min(3,-offset/view*4)
   tavern.style.transform = reduce ? '' : 'scale(' + zoom + ') translateY(' + drift + '%)'
-  panTavern(inPortal ? radius : 0,view,zoom,drift)
+  panTavern(inPortal ? radius : 0,view,zoom,drift,!inPortal || radius>0)
   tavernCopy.style.opacity = reduce ? 1 : smooth((travel-.54)/.25)
   if (reduce || travel > .55) tavernCopy.classList.add('entered')
 }

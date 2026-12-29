@@ -109,14 +109,14 @@ export function mountTavern(frame, motion) {
     glow(516+289*end,pathY(end),3,18,.9*fade)
   }
 
-  let visible = false, reduced = motion.matches, tick = 0, last = 0, time = 0
+  let visible = false, revealed = false, reduced = motion.matches, tick = 0, last = 0, time = 0
   function resume() {
     canvas.style.display = reduced ? 'none' : ''
-    if (visible && image.naturalWidth && !reduced && !document.hidden && !tick) tick = requestAnimationFrame(render)
+    if (revealed && visible && image.naturalWidth && !reduced && !document.hidden && !tick) tick = requestAnimationFrame(render)
   }
   function render(now) {
     tick = 0
-    if (!visible || reduced || document.hidden || document.querySelector('dialog[open]')) return
+    if (!revealed || !visible || reduced || document.hidden || document.querySelector('dialog[open]')) return
     time += Math.min(60,now-last)/1000
     last = now
     ctx.clearRect(0,0,width,height)
@@ -146,7 +146,12 @@ export function mountTavern(frame, motion) {
     const t = Math.min(1, Math.max(0, (.5-ratio)/.44))
     return t*t*(3-2*t)
   }
-  return (radius, view, zoom, drift) => {
+  return (radius, view, zoom, drift, open) => {
+    // The sticky scene can intersect the viewport behind a closed aperture.
+    if (revealed !== open) {
+      revealed = open
+      if (open) resume()
+    }
     if (!frameHeight || !radius || radius >= Math.max(innerWidth,view)/2) {
       visual.style.translate = ''
       return

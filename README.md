@@ -42,7 +42,8 @@ Lo scorrimento della pagina rimane nativo. Il portale e il D20 distribuiscono i 
 - `src/motion.js` e `src/motion.css` coordinano l’ingresso dei titoli, l’indicatore del menu, l’ingresso laterale delle scene e delle copertine, i riflessi sui ritratti e la risposta dei pulsanti al puntatore.
 - `src/intro.js` e `src/intro.css` animano l’astrolabio dei sei mondi all’apertura della pagina iniziale e a ogni ricarica, anche se il browser ripristina un capitolo già aperto. Il prologo dura circa 3,5 secondi. Attende l’immagine del drago e i caratteri principali per un massimo di 5,5 secondi prima di lasciare spazio al sito. Un tocco, un tasto o la rotellina lo saltano. I link diretti ai capitoli, la navigazione avanti e indietro e la preferenza di movimento ridotto lo escludono.
 - `src/brand.js` anima il sigillo B20 in testata e a fondo pagina. Il D20 compie un giro, mostra il 20 e torna al simbolo originale. Il lancio dura 1,8 secondi e si può ripetere passando il mouse, raggiungendo il logo con Tab o toccandolo. [Guarda l’animazione ingrandita](docs/logo-b20.gif).
-- `src/dragon.js` calcola il getto di fuoco, il fumo e le scintille nella scena iniziale con WebGL 2. Una scia parte dalla punta della spada e disegna lo scudo con il D20. `src/ward.js` proietta gli anelli dello scudo in prospettiva e disegna il soffio anche senza WebGL. Quando il drago è a riposo, passare il mouse o toccare il drago o la spada anticipa la prossima fiammata. La camera, la luce tra le nuvole e le scintille si muovono a velocità diverse.
+- `src/dragon.js` calcola il getto di fuoco, il fumo e le scintille nella scena iniziale con WebGL 2. Due filamenti si avvolgono attorno alla scia della spada mentre un riflesso segue la firma dorata sotto il titolo. `src/ward.js` proietta in prospettiva lo scudo del D20. Due luci ne percorrono il bordo e l’incisione si dissolve in scintille. Il soffio e lo scudo funzionano anche senza WebGL. Quando il drago è a riposo, passare il mouse o toccare il drago o la spada anticipa la prossima fiammata. La camera, la luce tra le nuvole e le scintille si muovono a velocità diverse.
+- `src/atmosphere.js` compone i raggi fra le nuvole, le sfumature per la leggibilità del testo, la nebbia e il fuoco nello stesso passaggio WebGL. I colori provengono dalle variabili CSS `--shade-x` e `--shade-y`. Ogni colore esadecimale o trasparente ha una posizione in percentuale. La superficie grafica mantiene le dimensioni interne della prima inquadratura anche quando ruoti il telefono. Gli shader riallineano le coordinate al nuovo orientamento. Se WebGL si interrompe, CSS e Canvas 2D mantengono visibile la scena fino al ripristino.
 - `src/armillary.js` modella in Three.js gli anelli di ottone e le dodici gemme del portale. Gli anelli ruotano con lo scorrimento e si inclinano seguendo il puntatore. Il quadrante in SVG resta visibile anche senza WebGL.
 - `src/dial.js` disegna il bordo luminoso del passaggio in taverna. In `src/tavern.js` le luci e il percorso sulla mappa seguono l’inquadratura.
 - `src/gallery.js` e `src/library.css` animano la galleria e i risultati visibili. Le scie del lancio finale in `src/die-fx.js` riprendono il colore del mondo scelto.
@@ -82,11 +83,15 @@ La selezione di partenza comprende 40 giocate, cinque gameplay e un film, per un
 ## Verifiche
 
 ```sh
-npx playwright install chromium
+npx playwright install chromium webkit
 npm test
 ```
 
 I test compilano la versione pubblicabile e l’anteprima locale e le caricano in Chromium senza richieste a servizi esterni. Verificano il prologo iniziale e la ricarica nella stessa scheda, la continuità del movimento del portale nei due sensi, il tragitto del D20, il trascinamento di mondi e copertine, la selezione al cambio di orientamento, i gesti sullo schermo tattile, i segnalibri del grimorio, il menu mobile e da tastiera, l’archivio, i filtri, la chiusura del lettore, i collegamenti ai giochi, il movimento ridotto, le sei storie, i ritratti della taverna, la ripresa degli episodi, l’importazione di nuove campagne, l’esclusione del retrogaming e il risultato del dado con WebGL e Canvas 2D. Il lettore remoto è simulato. Per usare un eseguibile Chromium già disponibile puoi indicarne il percorso nella variabile `CHROMIUM_PATH`.
+
+Se WebKit è installato, la suite controlla anche la hero su uno schermo tattile simulato. Verifica la rotazione durante la fiammata, il movimento ridotto e il ritorno dalla taverna. La prova in Chromium simula la perdita e il ripristino di WebGL.
+
+Per misurare la cadenza dei fotogrammi durante la fiammata, esegui `node scripts/hero-profile.js` dopo la build dell’anteprima. Puoi passare più file HTML locali per confrontarli nello stesso browser. Ad esempio, con una copia precedente in `tmp/prima.html` esegui `node scripts/hero-profile.js tmp/prima.html preview/B20.html`. Il programma usa WebKit, oppure Chromium con la variabile `ENGINE=chromium`. Riporta la mediana e il 95° percentile degli intervalli tra le chiamate di `requestAnimationFrame` in millisecondi. Sono misure locali che dipendono dal computer e dal carico di lavoro. Per valutare Safari su iPhone serve anche una prova sul dispositivo.
 
 ## Risorse di terze parti
 

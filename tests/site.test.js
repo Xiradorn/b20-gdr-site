@@ -256,6 +256,29 @@ test('La fiamma segue lo scudo durante lo zoom e si spegne entrando nel portale'
   await page.locator('.threshold').waitFor({state:'visible'})
 })
 
+test('La hero mantiene la luce di riserva mentre WebGL si riavvia', async t => {
+  const page = await open(t, 390, 844, {duringIntro:true,hasTouch:true})
+  await page.keyboard.press('Escape')
+  const stage = page.locator('.hero-stage.lit')
+  const shade = page.locator('.shade')
+  await stage.waitFor()
+  await shade.waitFor({state:'hidden'})
+  await page.evaluate(() => {
+    const canvas = document.querySelector('#embers')
+    const gl = canvas.getContext('webgl2')
+    const extension = gl.getExtension('WEBGL_lose_context')
+    window.restoreHero = () => extension.restoreContext()
+    extension.loseContext()
+  })
+  await shade.waitFor({state:'visible'})
+  await page.locator('.ward').waitFor({state:'visible'})
+  await page.setViewportSize({width:844,height:390})
+  await page.evaluate(() => window.restoreHero())
+  await stage.waitFor()
+  await shade.waitFor({state:'hidden'})
+  assert.equal(await page.locator('#embers').evaluate(canvas => canvas.getContext('webgl2').getError()),0)
+})
+
 test('Lo scudo funziona anche senza WebGL e si ferma con il movimento ridotto', async t => {
   const page = await open(t, 390, 844, {webgl:false,hasTouch:true,duringIntro:true})
   await page.keyboard.press('Escape')

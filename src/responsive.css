@@ -16,7 +16,7 @@
   .fate .actions { align-items: flex-start }
   .masthead { grid-template-columns: auto 1fr auto }
   .cover { min-height: 460px }
-  .shade { background: linear-gradient(#060b0de3,transparent 28%,transparent 68%,#050b0df7),linear-gradient(90deg,#03090cba,#050b0dbe 32%,#060c0e42 60%,transparent 78%) }
+  .shade { --shade-x: #03090cba 0%, #050b0dbe 32%, #060c0e42 60%, transparent 78%; --shade-y: #060b0de3 0%, transparent 28%, transparent 68%, #050b0df7 100% }
 }
 @media (min-width: 761px) and (max-aspect-ratio: 6/5) {
   .landscape { width: 145%; right: -23%; top: 44% }
@@ -66,7 +66,7 @@
   .roll { min-width: 138px }
   .hero-stage { min-height: 692px; align-items: flex-end; justify-content: center }
   .landscape { width: max(134vw, 106svh, 720px); right: auto; left: 50%; top: 0; translate: -71% 0%; scale: 1.025; transform-origin: 71% 34% }
-  .shade { background: linear-gradient(180deg, #04090ce3 0%, #080e1030 11%, transparent 28%, #080e1052 41%, #080e10ed 58%, var(--ink) 70%) }
+  .shade { --shade-x: transparent 0%, transparent 100%; --shade-y: #04090ce3 0%, #080e1030 11%, transparent 28%, #080e1052 41%, #080e10ed 58%, var(--ink) 70% }
   .lead { padding-top: 0; margin: 0 auto max(11.5svh, 82px); width: 100%; text-align: center; padding-inline: 5vw }
   .eyebrow { font-size: 10px; letter-spacing: .21em; gap: 13px }
   .intro-line { justify-content: center; text-shadow: 0 1px 5px #000 }
@@ -144,7 +144,7 @@
   .intro-line::after { display:none }
   .lead p { max-width: 310px; margin: 14px 0; text-wrap: initial }
   .hero-stage { align-items: center }
-  .shade { background: linear-gradient(90deg, #060c0eea, #060c0ecc 38%, transparent 76%), linear-gradient(#060b0dc9, transparent 30%, transparent 65%, #070d0ef7) }
+  .shade { --shade-x: #060c0eea 0%, #060c0ecc 38%, transparent 76%; --shade-y: #060b0dc9 0%, transparent 30%, transparent 65%, #070d0ef7 100% }
   .hero-stage { min-height: 545px }
   .landscape { width: max(100%,969px); top: 50%; left: auto; right: min(0px, (100% - 969px)*.41); translate: 0 -50% }
   .portal .hero { top: min(0px, 100svh - 545px) }
