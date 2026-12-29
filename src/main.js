@@ -132,6 +132,9 @@ const stage = find('.hero-stage')
 const lead = find('.lead')
 const landscape = find('.landscape')
 const foreground = find('.foreground')
+const lantern = document.createElement('span')
+lantern.className = 'lantern'
+foreground.append(lantern)
 const fly = makeRavens(foreground)
 const cast = makeWard(foreground)
 const embers = find('#embers')
@@ -203,12 +206,20 @@ function measureCrop() {
   landscape.style.transform = saved
 }
 
+let lampX = 0, lampY = 0, lampU = 0, lampV = 0, lampUntil = 0
 function approach(e) {
   if (e.type === 'pointermove' && e.pointerType === 'touch') return
-  if (loading || !visible || motion.matches || travel > .12 || e.target.closest('a,button')) return
+  if (loading || !visible || motion.matches || travel > .12 || e.target.closest('a,button')) {
+    lampUntil = 0
+    return
+  }
   const scene = landscape.getBoundingClientRect()
   const u = (e.clientX-scene.left)/scene.width
   const v = (e.clientY-scene.top)/scene.height
+  lampU = u
+  lampV = v
+  if (lampUntil<=age) { lampX = u; lampY = v }
+  lampUntil = age + (e.pointerType==='mouse' ? 1.8 : 1.1)
   const near = Math.hypot((u-.72)/.098, (v-.364)/.16) < 1 || Math.hypot((u-.77)/.055,(v-.74)/.1) < 1
   if (near && (!nearDragon || e.type === 'pointerdown') && age > .7 && nextBreath > age) nextBreath = age
   nearDragon = near
@@ -219,6 +230,7 @@ stage.addEventListener('pointerleave',() => {
   nearDragon = false
   aimX = aimY = 0
 })
+stage.addEventListener('pointercancel',() => { lampUntil = 0 })
 
 function animate(now) {
   // Read the latest scroll position before painting the rim and the camera.
@@ -252,6 +264,14 @@ function animate(now) {
   const ease = 1 - Math.exp(-dt/240)
   x += (aimX-x)*ease
   y += (aimY-y)*ease
+  const warm = age<lampUntil && travel<.12
+  lantern.classList.toggle('warm',warm)
+  if (warm) {
+    const response = 1-Math.exp(-dt/125)
+    lampX += (lampU-lampX)*response
+    lampY += (lampV-lampY)*response
+    lantern.style.transform = 'translate3d('+lampX*crop.width/crop.scale+'px,'+lampY*crop.height/crop.scale+'px,0)'
+  }
   if (age > nextBreath+5) nextBreath = age+6.5
   const pulse = travel > .3 ? 0 : Math.max(0,age-nextBreath)
   const entrance = 1-smooth(age/3.6)
@@ -344,6 +364,8 @@ function measure() {
   embers.hidden = reduce
   if (reduce) foreground.style.transform = landscape.style.transform = ''
   if (!visible) {
+    lampUntil = 0
+    lantern.classList.remove('warm')
     cast(0,1,0,false)
     stage.classList.remove('casting','lit')
     fly(0,1)

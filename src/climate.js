@@ -1,4 +1,5 @@
 import { sceneLights } from './scene-lights.js'
+import { worldDepth } from './world-depth.js'
 
 // Move one layer between paintings at zero opacity, inside the parallax
 // wrapper but outside the slowly zooming surface.
@@ -9,6 +10,7 @@ export function mountClimate(rail, motion) {
   const ctx = canvas.getContext('2d')
   if (!ctx) return () => {}
   const lights = sceneLights(ctx)
+  const depth = worldDepth(rail,ctx)
 
   const { cos, sin, PI } = Math
   const clamp = n => Math.min(1, Math.max(0, n))
@@ -40,20 +42,21 @@ export function mountClimate(rail, motion) {
   const smoke = gradient('#db324e','#60051c')
   const flame = gradient('#fff3bc','#ff7014',true)
 
-  let w, h, ratio, small, time = 0, fade = 1
+  let w, h, ratio, small, view, time = 0, fade = 1
   // Keep the eye line clear even when the wind blows particles over a face.
   function distanceFromFace(x,y) {
     const dx = (x-(small ? .54 : .72))*(small ? 5 : 10)
     const dy = (y-.28)*5
     return .1+.9*clamp(dx*dx+dy*dy)
   }
-  function locate(x,y,sx,sy,angle,alpha) {
+  function locate(x,y,sx,sy,angle,alpha,z = 0) {
     const c = cos(angle)*ratio, s = sin(angle)*ratio
-    ctx.setTransform(c*sx,s*sx,-s*sy,c*sy,x*w*ratio,y*h*ratio)
+    ctx.setTransform(c*sx,s*sx,-s*sy,c*sy,
+      x*w*ratio+view.nearX*scale*z,y*h*ratio+view.nearY*scale*z)
     ctx.globalAlpha = clamp(alpha)*fade
   }
-  function glow(fill,x,y,rx,ry,angle,alpha) {
-    locate(x,y,rx,ry,angle,alpha)
+  function glow(fill,x,y,rx,ry,angle,alpha,z) {
+    locate(x,y,rx,ry,angle,alpha,z)
     ctx.fillStyle = fill
     ctx.fillRect(-1,-1,2,2)
   }
@@ -76,7 +79,7 @@ export function mountClimate(rail, motion) {
       const py = .88-.84*u+.038*cos(11*u+7*y)
       const size = 3+depth**3*9
       const shine = sin(PI*u)*(.68+.32*sin(4*time+i))*(small || x>.45 ? 1 : .45)
-      glow(gold,px,py,size,size*(1+depth*.7),.7,shine*distanceFromFace(px,py))
+      glow(gold,px,py,size,size*(1+depth*.7),.7,shine*distanceFromFace(px,py),depth*depth)
     }
     ctx.strokeStyle = '#ffdf91'
     ctx.lineWidth = 1.15
@@ -104,7 +107,7 @@ export function mountClimate(rail, motion) {
       const top = .03+.86*u+.026*sin(turn*1.4)
       // Foreshortening and a darker reverse side as each petal tumbles.
       locate(left,top,size,size*cos(turn),turn*.64,
-        sin(PI*u)*distanceFromFace(left,top)*(small || left>.44 ? .95 : .35))
+        sin(PI*u)*distanceFromFace(left,top)*(small || left>.44 ? .95 : .35),depth*depth)
       ctx.fillStyle = cos(turn)>0 ? '#cf1339' : '#810c29'
       ctx.fill(petal)
       ctx.fillStyle = '#ff555d'
@@ -123,7 +126,7 @@ export function mountClimate(rail, motion) {
       const x = (small ? .49 : .65) - u*(small ? .55 : .32)
       const y = .46-.27*u-.11*sin(PI*u)+.054*sin(i*1.69)+.008*sin(phase*.23)
       const span = (small ? 4 : 6) + 4*u + sin(i*29)
-      locate(x,y,span,span,.34+.21*sin(time+i),.86*clamp(6*u)*clamp(6*(1-u)))
+      locate(x,y,span,span,.34+.21*sin(time+i),.86*clamp(6*u)*clamp(6*(1-u)),u*.38)
       ctx.beginPath()
       ctx.moveTo(-1,-wing)
       ctx.quadraticCurveTo(-.56,-.56-.34*wing,0,-.12)
@@ -147,7 +150,7 @@ export function mountClimate(rail, motion) {
       for (let i=layer;i<(small ? 84 : particles.length);i+=3) {
         const {x,phase,depth} = particles[i]
         const u = (phase + time*(.52+layer*.37+depth*.23))%1
-        const left = x*(w+h*.123)-u*h*.123
+        const left = x*(w+h*.123)-u*h*.123+view.nearX*layer*.43
         const top = u*(h*.89+length)-length
         ctx.moveTo(left,top)
         ctx.lineTo(left-.123*length,top+length)
@@ -172,7 +175,7 @@ export function mountClimate(rail, motion) {
       const size = 6+13*depth**3
       const pulse = .07+.93*(.5+.5*cos(t*2.7))**3
       const px = x+.043*sin(t), py = .27+y*.47+.07*sin(1.6*t)
-      glow(green,px,py,size,size,0,pulse*distanceFromFace(px,py))
+      glow(green,px,py,size,size,0,pulse*distanceFromFace(px,py),depth*depth)
     }
   }
 
@@ -189,7 +192,7 @@ export function mountClimate(rail, motion) {
       const size = 5+depth*6
       const heat = clamp(1.5-u*2.5)
       glow(flame,px,y,size*.68,size*(1+1.6*heat),-.48+.55*sin(11*u+i),
-        sin(PI*u)*(.58+heat*light)*clamp((1-u)*2))
+        sin(PI*u)*(.58+heat*light)*clamp((1-u)*2),depth*depth)
     }
   }
 
@@ -203,7 +206,9 @@ export function mountClimate(rail, motion) {
   function activate() {
     current = target
     painting.append(canvas)
-    art = getComputedStyle(painting.querySelector('.world-art'))
+    const layer = painting.querySelector('.world-art')
+    art = getComputedStyle(layer)
+    depth.select(current,layer,art)
     time = 0
   }
   function render(now) {
@@ -221,16 +226,23 @@ export function mountClimate(rail, motion) {
     // Zoom only the registered details around the same 72% 20% origin as
     // the CSS artwork. Resampling the whole canvas each frame stalls Chromium.
     const zoom = parseFloat(art.scale) || 1
-    ctx.setTransform(scale*zoom,0,0,scale*zoom,
-      left*zoom+canvas.width*.72*(1-zoom),top*zoom+canvas.height*.2*(1-zoom))
-    lights[current](time,fade)
+    const x = left*zoom+canvas.width*.72*(1-zoom)
+    const y = top*zoom+canvas.height*.2*(1-zoom)
+    ctx.setTransform(scale*zoom,0,0,scale*zoom,x,y)
+    view = depth.project(time,dt,fade)
+    view.lampX = (view.u*canvas.width-x)/(scale*zoom)
+    view.lampY = (view.v*canvas.height-y)/(scale*zoom)
+    lights(current,time,fade,view)
     worlds[current]()
   }
   function sync() {
     if (!visible || !w || !h || motion.matches || document.hidden || document.querySelector('dialog[open]')) {
       cancelAnimationFrame(frame)
       frame = last = 0
-      if (motion.matches) clear()
+      if (motion.matches) {
+        depth.reset()
+        clear()
+      }
     } else if (!frame) {
       frame = requestAnimationFrame(render)
     }
@@ -240,7 +252,8 @@ export function mountClimate(rail, motion) {
     w = width
     h = height
     small = h < rail.clientHeight - 1
-    ratio = Math.min(devicePixelRatio,1.35,Math.sqrt((w<=760 ? 420000 : 860000)/Math.max(1,w*h)))
+    // Keep portrait detail at native CSS resolution through 1440 × 830.
+    ratio = Math.min(devicePixelRatio,1.35,Math.sqrt((w<=760 ? 420000 : 1200000)/Math.max(1,w*h)))
     canvas.width = Math.round(w*ratio)
     canvas.height = Math.round(h*ratio)
     // Match CSS background-size: cover at its actual background-position.
@@ -249,6 +262,7 @@ export function mountClimate(rail, motion) {
     scale = Math.max(canvas.width/860,canvas.height/artHeight)
     left = (canvas.width-860*scale)*parseFloat(art.backgroundPositionX)/100
     top = (canvas.height-artHeight*scale)*parseFloat(art.backgroundPositionY)/100
+    depth.fit(h)
     sync()
   }).observe(canvas)
   new IntersectionObserver(([entry]) => {

@@ -103,9 +103,11 @@
     38% { opacity: .84 }
     100% { opacity: 0; transform: scale(1.32) }
   }
-  .grimoire .book-halo { animation: book-turn 85s linear infinite paused }
-  .grimoire.reading .book-halo { animation-play-state: running }
-  @keyframes book-turn { to { rotate: 1turn } }
+  .grimoire.reading.inscribing .book-halo { animation: book-turn .69s ease-in-out }
+  @keyframes book-turn {
+    0%, 100% { rotate: 0deg; opacity: .63 }
+    52% { rotate: -8deg; opacity: .95 }
+  }
   .bookmarks button { transition: translate .35s ease-out, color .25s }
   .grimoire:not(.opened):not(:focus-within) .bookmarks { opacity: 0; translate: 0 -12% }
   .grimoire.opened .bookmarks { transition: translate .4s ease-out, opacity .4s }

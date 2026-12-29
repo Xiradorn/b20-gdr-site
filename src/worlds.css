@@ -115,12 +115,13 @@
 .scene-cyberpunk { --painting: url('/art/world-cyberpunk.webp') }
 .scene-werewolf { --painting: url('/art/world-werewolf.webp') }
 .scene-hunter { --painting: url('/art/world-hunter.webp') }
-.world-paint { z-index: -2 }
+.world-paint { z-index: -2; overflow: clip }
 .world-art {
   background: 66% 8% / cover no-repeat;
   transform-origin: 72% 20%;
 }
 .prepared .world-art, .leaving .world-art { background-image: var(--painting) }
+.world-rail .world-art.composed { opacity: 0 }
 .world-scene::before {
   content: '';
   position: absolute;
@@ -135,6 +136,8 @@
     linear-gradient(#060d0f66,transparent 16%,transparent 46%,#060c0e70 67%,var(--ink) 98%);
 }
 .weather { pointer-events: none }
+.world-crossing { position: absolute; inset: 0 0 auto; width: 100%; pointer-events: none }
+.world-crossing[hidden] { display: none }
 .world-caption {
   position: absolute;
   bottom: calc(var(--nav-bottom) + var(--nav-row) + var(--nav-gap) + var(--nav-height) + clamp(24px,4.4svh,54px));

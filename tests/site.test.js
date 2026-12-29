@@ -339,8 +339,11 @@ test('Lo scudo funziona anche senza WebGL e si ferma con il movimento ridotto', 
     const y = Math.round(canvas.height*(520-296)/560)
     return canvas.getContext('2d').getImageData(x,y,1,1).data[3] > 0
   })
+  await page.touchscreen.tap(188,174)
+  await page.locator('.lantern.warm').waitFor()
   await page.emulateMedia({reducedMotion:'reduce'})
   await ward.waitFor({state:'hidden'})
+  await page.locator('.lantern').waitFor({state:'hidden'})
   assert.equal(await page.locator('.hero-stage.casting').count(),0)
   assert.equal(await page.locator('.landscape').evaluate(node => node.style.transform),'')
   await page.locator('.play-link').tap()
@@ -586,6 +589,59 @@ test('I riflessi seguono i sei dipinti, si fermano e ripartono sul mondo scelto'
   await page.locator('.scene-vampire .weather').waitFor()
 })
 
+test('La luce segue il tocco e la transizione ripercorre il gesto senza avanzare da sola', async t => {
+  const p = await open(t,390,844,{hasTouch:true,webgl:false,duringIntro:true})
+  await p.keyboard.press('Escape')
+  await reach(p,'#strumenti')
+  const rail = p.locator('.world-rail')
+  await p.locator('.world-rail.prepared.in-view').waitFor()
+  const zone = await p.locator('.weather').boundingBox()
+  const top = await p.evaluate(() => scrollY)
+  await p.locator('.world-rail .scene-dnd .world-art.composed').waitFor({state:'attached'})
+  await p.locator('.weather').evaluate(c => {
+    const ctx = c.getContext('2d')
+    const draw = ctx.fillRect
+    // Measure the glow at the actual touch point, excluding the ambient
+    // particles and the underlying opaque portrait.
+    ctx.fillRect = function (...args) {
+      const {a,e,f} = ctx.getTransform()
+      if (a>100 && Math.abs(e/c.width-.26)<.01 && Math.abs(f/c.height-.34)<.01 && ctx.globalAlpha>.1) {
+        c.dataset.lit = 'true'
+        ctx.fillRect = draw
+      }
+      return draw.apply(ctx,args)
+    }
+  })
+  await p.touchscreen.tap(zone.x+zone.width*.26,zone.y+zone.height*.34)
+  await p.locator('.weather[data-lit=true]').waitFor()
+  assert.equal(await p.evaluate(() => scrollY),top)
+  // Hold a finger between two snap points, reverse and retrace.
+  const sample = async fraction => {
+    await rail.evaluate((el,f) => {
+      el.classList.add('dragging')
+      el.scrollLeft = el.clientWidth*f
+    },fraction)
+    return p.evaluate(async () => {
+      for (let i=0;i<3;i++) await new Promise(requestAnimationFrame)
+      const layer = document.querySelector('.world-crossing')
+      return layer.hidden ? '' : layer.toDataURL()
+    })
+  }
+  const mid = await sample(.4)
+  assert.ok(mid.length>1000)
+  assert.notEqual(await sample(.7),mid)
+  assert.equal(await sample(.4),mid)
+  assert.equal(await sample(0),'')
+  await rail.evaluate(el => el.classList.remove('dragging'))
+  await p.locator('#game-hunter').click()
+  await p.locator('.world-crossing').waitFor()
+  await p.emulateMedia({reducedMotion:'reduce'})
+  await p.locator('.world-crossing').waitFor({state:'hidden'})
+  assert.equal(await p.locator('.world-scene.leaving').count(),0)
+  assert.equal(await p.locator('.world-art.composed').count(),0)
+  assert.equal(await rail.evaluate(el => el.scrollLeft),5*390)
+})
+
 test('Il mouse sfoglia i mondi, i salti diretti conservano la selezione al ridimensionamento', async t => {
   const p = await open(t,1366,800,{webgl:false})
   await reach(p,'#strumenti')
@@ -609,13 +665,19 @@ test('Il mouse sfoglia i mondi, i salti diretti conservano la selezione al ridim
   await p.locator('.world-rail').press('ArrowRight')
   await waitIndex(1)
   assert.equal(await p.locator('.world-status').textContent(),'Mondo 2 di 6. Vampire')
+  await p.locator('.world-rail').evaluate(rail => {
+    for (let i=0;i<2;i++) rail.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}))
+  })
+  await waitIndex(3)
+  assert.equal(await p.locator('.realm span').textContent(),'Cyberpunk RED')
 })
 
 for (const webgl of [true,false]) {
   test('Il grimorio si apre, si sfoglia e aggiorna la storia con '+(webgl?'WebGL':'Canvas 2D'),async t => {
     const p = await open(t,390,844,{hasTouch:true,webgl,reduced:!webgl})
     await reach(p,'#grimorio')
-    await p.locator('.grimoire.unbound').waitFor()
+    if (webgl) await p.locator('.grimoire.inscribing').waitFor()
+    await p.locator('.grimoire.unbound:not(.inscribing)').waitFor()
     const book = p.locator('.grimoire')
     assert.ok(await book.locator('canvas').evaluate((node,ctx) => !!node.getContext(ctx),webgl?'webgl2':'2d'))
     const top = await p.evaluate(() => scrollY)
@@ -628,7 +690,8 @@ for (const webgl of [true,false]) {
     assert.equal(await p.locator('#game-vampire .art-set').evaluate(node => getComputedStyle(node,'::before').backgroundImage),portrait)
     assert.equal(await p.locator('.worlds [aria-selected=true]').getAttribute('id'),'game-vampire')
     await p.locator('.bookmarks button').nth(3).click()
-    await p.locator('.grimoire.unbound').waitFor()
+    if (webgl) await p.locator('.grimoire.inscribing').waitFor()
+    await p.locator('.grimoire.unbound:not(.inscribing)').waitFor()
     assert.equal(await active.getAttribute('aria-label'),'Cyberpunk RED')
     assert.equal(await p.locator('.realm span').textContent(),'Cyberpunk RED')
     assert.equal(await p.locator('.outcome').innerText(),tales.cyberpunk.opening)

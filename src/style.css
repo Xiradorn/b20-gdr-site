@@ -144,6 +144,19 @@ nav a[aria-current]::after { opacity: 1 }
 }
 .hero-stage.distant .hero-plane { visibility: hidden }
 .foreground { z-index: -1; pointer-events: none }
+.lantern {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 21%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: radial-gradient(closest-side,#fff3be29,#fdab431a 40%,transparent);
+  opacity: 0;
+  transition: opacity .65s ease;
+}
+.lantern.warm { opacity: 1; transition-duration: .28s }
+@media (prefers-reduced-motion:reduce) { .lantern { display: none; transition: none } }
 .painting { width: 100%; height: auto }
 .dragon-eye, .blade { position: absolute; translate: -50% -50%; pointer-events: none }
 .dragon-eye { left: 72.7%; top: 33.4%; width: 4.7%; aspect-ratio: 1; background: radial-gradient(closest-side,#fff3a7 0%,#ffab0caa 7%,#fc710354 25%,transparent); animation: breathe 5s infinite ease-in-out }

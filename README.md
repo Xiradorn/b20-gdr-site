@@ -62,10 +62,15 @@ Il mondo scelto cambia i colori del menu, la luce del dado e la storia finale. A
 - `src/voyage.js` ricava la traiettoria del D20 dalla posizione della mappa, del sigillo e del dado finale. La versione in viaggio usa la stessa geometria di Three.js del dado interattivo, proiettata su un piccolo canvas 2D. In modalità a movimento ridotto il viaggio è disattivato.
 - `src/worlds.js` e `src/worlds.css` gestiscono la selezione e lo scorrimento con CSS Scroll Snap. Il modulo `src/drag.js` aggiunge il trascinamento col mouse sia ai mondi sia alla galleria. `src/climate.js` disegna su un solo canvas le braci, i petali, i corvi, la pioggia, le lucciole e la cenere. Si ferma fuori schermo.
 - `src/scene-lights.js` usa lo stesso canvas per i riflessi sulla spada e sulla spilla di D&D, la luna e i rubini di Vampire, il vapore e le lenti di Dishonored, i neon di Cyberpunk RED, il respiro di Werewolf e il fuoco tra gli archi di Hunter. I dettagli seguono il ritaglio e lo zoom di ciascun dipinto. Il movimento si ferma anche con una modale aperta, nella scheda in secondo piano o con la preferenza di movimento ridotto.
-- `src/grimoire.js` costruisce il volume, disegna la pergamena e anima le pagine con Three.js. Le texture si preparano quando il libro è vicino. A libro fermo si interrompe il rendering WebGL. In assenza di WebGL si può sfogliare l’edizione illustrata su Canvas 2D.
-- Per aggiungere un mondo, aggiorna i dati, il panorama e i ritratti in `src/worlds.js` e `src/worlds.css`, gli effetti in `src/climate.js` e `src/scene-lights.js`, il racconto in `src/tales.js`, il segnalibro in `src/grimoire.js` e il conteggio in `index.html`.
+- `src/world-depth.js` separa la sagoma del personaggio dallo sfondo. La prospettiva varia con la distanza fra paesaggio, ritratto e particelle. Un tocco o il puntatore spostano la luce sui metalli e sulle pietre. Anche nella scena iniziale la luce segue il gesto.
+- `src/living-worlds.js` anima il respiro, le ciocche, le pieghe e il pelo. I battiti delle palpebre riguardano D&D, Vampire, Cyberpunk RED e Hunter. I contorni, le articolazioni e i riflessi usano le coordinate delle illustrazioni riportate a 860 unità di larghezza.
+- `src/world-transitions.js` trasforma le particelle al confine tra due dipinti. Il gesto laterale ne controlla l’avanzamento anche tornando indietro. Le miniature consentono di saltare direttamente tra mondi distanti.
+- `src/grimoire.js` costruisce il volume e anima le pagine con Three.js. L’inchiostro segue le fibre della carta e le sei rune di `src/incantation.js` si sollevano durante lo sfoglio. Le texture si preparano quando il libro è vicino. A libro fermo si interrompe il rendering. In assenza di WebGL si può sfogliare l’edizione illustrata su Canvas 2D. La modalità a movimento ridotto mostra subito la pagina completa.
+- Per aggiungere un mondo, aggiorna i dati, il panorama e i ritratti in `src/worlds.js` e `src/worlds.css`, i moduli degli effetti descritti sopra, il racconto in `src/tales.js`, il segnalibro in `src/grimoire.js` e il conteggio in `index.html`.
 
 ![Il grimorio aperto su Cyberpunk RED](docs/grimorio.jpg)
+
+[Guarda lo sfoglio del grimorio e la comparsa delle rune](docs/grimorio.gif)
 
 ## La taverna e la galleria cinematografica
 

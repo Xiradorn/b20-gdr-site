@@ -1,5 +1,6 @@
 import { bindDrag } from './drag.js'
 import { mountClimate } from './climate.js'
+import { mountCrossing } from './world-transitions.js'
 
 export const games = [
   {
@@ -79,6 +80,7 @@ function mountPanorama(section, motion, onSelection) {
     rail.append(scene)
     return scene
   })
+  const crossing = mountCrossing(rail)
   // Wait until the tavern is near before downloading the six paintings.
   const approach = new IntersectionObserver(([entry]) => {
     if (!entry.isIntersecting) return
@@ -93,6 +95,13 @@ function mountPanorama(section, motion, onSelection) {
   const last = scenes.length-1
   let current = -1, width = rail.clientWidth, destination = null
   let settleTimer, frame, ghost
+  function removeGhost() {
+    if (!ghost) return
+    ghost.exit.cancel()
+    ghost.node.remove()
+    ghost = null
+    crossing()
+  }
   const closest = () => Math.min(last,Math.max(0,Math.round(rail.scrollLeft/width)))
   function announce(index) {
     if (current === index) return
@@ -111,6 +120,15 @@ function mountPanorama(section, motion, onSelection) {
     if (rail.clientWidth !== width) return
     const position = rail.scrollLeft/width
     if (destination === null && !rail.classList.contains('dragging')) announce(closest())
+    if (motion.matches || !rail.classList.contains('in-view')) crossing()
+    else if (ghost) {
+      const {from,to,exit,direction} = ghost
+      crossing(from,to,exit.effect.getComputedTiming().progress ?? 0,direction)
+      if (exit.playState === 'running') frame = requestAnimationFrame(paint)
+    } else {
+      const left = Math.floor(position)
+      crossing(games[left]?.id,games[left+1]?.id,position-left,1)
+    }
     // Only the two paintings straddling the viewport need a parallax offset.
     for (let i=0;i<scenes.length;i++) {
       const phase = i-position
@@ -147,8 +165,9 @@ function mountPanorama(section, motion, onSelection) {
   rail.addEventListener('scrollend',() => {
     if (destination === null || Math.abs(rail.scrollLeft-destination*width) < 1) settled()
   })
-  for (const event of ['pointerdown','wheel','keydown']) {
+  for (const event of ['pointerdown','wheel']) {
     rail.addEventListener(event,() => {
+      removeGhost()
       if (destination !== null) settled()
     }, {passive:true})
   }
@@ -156,23 +175,30 @@ function mountPanorama(section, motion, onSelection) {
   function go(index, drag = false) {
     const left = index*width
     const distance = left-rail.scrollLeft
+    // Repeated taps early in a wipe should carry the still-visible portrait
+    // forward, not flash the intermediate destination for a single frame.
+    const previous = ghost && ghost.exit.effect.getComputedTiming().progress < .15 ? ghost.previous : closest()
     const far = Math.abs(distance) > width*1.1
-    ghost?.remove()
+    removeGhost()
     const visible = rail.classList.contains('in-view')
-    if (visible && far && !motion.matches && !drag) {
+    if (visible && far && previous!==index && !motion.matches && !drag) {
       // Jump directly between distant chapters without flashing four
       // intervening worlds. Slide the previous scene out over the new one.
-      const copy = ghost = scenes[closest()].cloneNode(true)
-      copy.querySelector('.weather')?.remove()
-      copy.querySelector('.world-art').style.scale = getComputedStyle(scenes[closest()].querySelector('.world-art')).scale
+      const copy = scenes[previous].cloneNode(true)
+      copy.querySelectorAll('canvas').forEach(layer => layer.remove())
+      copy.firstElementChild.style.transform = ''
+      copy.style.removeProperty('--shade')
+      copy.querySelector('.world-art').style.scale = getComputedStyle(scenes[previous].querySelector('.world-art')).scale
       copy.classList.add('leaving')
       copy.setAttribute('aria-hidden','true')
       rail.after(copy)
+      const direction = Math.abs(index-previous)===last ? -Math.sign(index-previous) : Math.sign(index-previous)
       const exit = copy.animate([
-        {opacity:1,transform:'none'},
-        {opacity:0,transform:'translateX('+(-Math.sign(distance)*15)+'%)'},
-      ],{duration:420,easing:'cubic-bezier(.27,.69,.32,1)'})
-      exit.onfinish = () => copy.remove()
+        {clipPath:'inset(0% 0% 0% 0%)'},
+        {clipPath:direction>0 ? 'inset(0% 100% 0% 0%)' : 'inset(0% 0% 0% 100%)'},
+      ],{duration:640,easing:'cubic-bezier(.42,0,.24,1)',fill:'forwards'})
+      ghost = { node:copy, exit, direction, previous, from:games[previous].id, to:games[index].id }
+      exit.onfinish = () => { if (ghost?.exit === exit) removeGhost() }
     }
     announce(index)
     if (!visible || motion.matches || far || Math.abs(distance)<1) {
@@ -193,13 +219,15 @@ function mountPanorama(section, motion, onSelection) {
   section.querySelector('.world-prev').addEventListener('click',() => go(current === 0 ? last : current-1))
   section.querySelector('.world-next').addEventListener('click',() => go(current === last ? 0 : current+1))
   motion.addEventListener('change',() => {
-    ghost?.remove()
+    removeGhost()
+    crossing()
     rail.scrollTo({left:current*width,behavior:'instant'})
     settled()
     schedule()
   })
   new ResizeObserver(() => {
     if (rail.clientWidth === width) return
+    removeGhost()
     width = rail.clientWidth
     rail.scrollTo({left:current*width,behavior:'instant'})
     settled()

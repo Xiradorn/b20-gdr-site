@@ -1,0 +1,128 @@
+// Silhouettes in the same 860-unit coordinate system as the painted lights.
+// Retain a soft margin along fine hair and fur, and the gap under the D&D sword.
+const profiles = {
+  dnd: 'M302 -5L399 238L397 254Q352 266 361 296Q375 278 407 279L410 302L402 334Q398 371 373 432L348 493H875V-6H675Q595 -2 590 74L585 89L589 101L584 119L591 145Q597 160 629 157L623 182Q550 165 518 208L488 255L482 293L479 279L467 268L484 241L453 246L318 -5Z',
+  vampire: 'M281 493Q409 458 430 422Q425 350 475 329Q469 297 502 287Q500 250 548 229Q484 179 521 114Q546 34 606 18Q663 -17 725 5L875 -12V493Z',
+  dishonored: 'M420 493L463 451L494 405L554 353L508 280L562 254L551 206L555 186L537 173L543 162Q507 158 528 108L512 89L521 57Q550 5 690 -3H875V493Z',
+  cyberpunk: 'M397 493L472 401L523 357L500 306L630 239L618 224L559 229L549 188Q465 125 595 20L644 -5H875V493Z',
+  werewolf: 'M353 493L389 447Q459 403 478 334Q484 273 577 225L544 197L552 165L543 121L551 87L544 20L574 45L618 -4H875V493Z',
+  hunter: 'M342 493Q379 406 448 361Q464 283 519 264L564 206L604 201L596 149Q588 59 667 -4H875V493Z',
+}
+const width = 860, height = width*941/1672, edge = 270
+const lens = 860, subjectZ = 215
+const clamp = n => Math.min(1,Math.max(0,n))
+
+// Only the selected character needs a transparent plate. Rasterise the
+// outline once, at native resolution, and reuse it during the shot.
+function expose(plate,id,source) {
+  const scale = source.naturalWidth/width
+  plate.width = Math.round((width-edge)*scale)
+  plate.height = source.naturalHeight
+  const ctx = plate.getContext('2d')
+  if (!ctx) return false
+  const path = new Path2D(profiles[id])
+  ctx.setTransform(scale,0,0,scale,-edge*scale,0)
+  ctx.lineJoin = 'round'
+  ctx.fill(path)
+  for (let i=6;i>0;i--) {
+    ctx.globalAlpha = .038*(7-i)
+    ctx.lineWidth = i*4
+    ctx.stroke(path)
+  }
+  ctx.globalAlpha = 1
+  ctx.globalCompositeOperation = 'source-in'
+  ctx.drawImage(source,0,0,width,height)
+  return true
+}
+
+export function worldDepth(rail,ctx) {
+  const plate = document.createElement('canvas')
+  const view = { x:0, y:0, size:1, nearX:0, nearY:0, light:0, u:.5, v:.5, image:null }
+  let id, art, backdrop, source, reveal = 0, touch = 0
+  let u = .5, v = .5, active = false, aspect = 1
+  const aim = e => {
+    if (!e.isPrimary || (e.type==='pointermove' && e.buttons)) return
+    const box = rail.getBoundingClientRect()
+    u = clamp((e.clientX-box.left)/box.width)
+    v = clamp((e.clientY-box.top)/box.height/aspect)
+    if (view.light<.01) { view.u = u; view.v = v }
+    touch = e.pointerType==='mouse' ? 0 : .95
+    active = !touch
+  }
+  function release() { active = false }
+  rail.addEventListener('pointermove',aim,{passive:true})
+  rail.addEventListener('pointerdown',aim,{passive:true})
+  rail.addEventListener('pointerleave',release)
+  rail.addEventListener('pointercancel',() => { release(); touch = 0 })
+  rail.addEventListener('scroll',() => { release(); touch = 0 },{passive:true})
+
+  function reset() {
+    backdrop?.classList.remove('composed')
+    if (source) source.onload = null
+    source = view.image = null
+    active = false
+    touch = reveal = view.light = view.x = view.y = view.nearX = view.nearY = 0
+    view.size = 1
+  }
+  function select(game,layer,style) {
+    reset()
+    id = game
+    backdrop = layer
+    art = style
+  }
+  function fit(h) {
+    backdrop.classList.remove('composed')
+    aspect = h/rail.clientHeight
+  }
+  function load() {
+    const url = art.backgroundImage.match(/^url\(["']?(.*?)["']?\)$/)?.[1]
+    if (!url) return
+    const image = source = new Image()
+    image.decoding = 'async'
+    image.onload = () => {
+      if (source!==image || !expose(plate,id,image)) return
+      view.image = image
+    }
+    image.src = url
+  }
+  function project(t,dt,fade) {
+    if (!source) load()
+    touch = Math.max(0,touch-dt)
+    const ease = 1-Math.exp(-dt*8)
+    view.light += ((active || touch ? 1 : 0)-view.light)*ease
+    view.u += (u-view.u)*ease
+    view.v += (v-view.v)*ease
+    // A pinhole camera focused on the landscape. Closer points travel
+    // farther across the focal plane for the same motion of the viewer.
+    const tx = 5*Math.sin(.53*t)+17*(view.u-.5)*view.light
+    const ty = 2.4*Math.sin(.72*t)+8*(view.v-.5)*view.light
+    const z = 24+5*Math.sin(.43*t)
+    const offset = depth => depth/(lens-depth-z)
+    view.nearX = tx*offset(510)
+    view.nearY = ty*offset(510)
+    if (view.image) {
+      // In portrait, WebKit can present one opaque surface more cheaply
+      // than blending a second zooming layer across the screen. Keep the
+      // CSS artwork until the first complete frame is available.
+      if (aspect<.99) {
+        ctx.globalAlpha = 1
+        ctx.drawImage(view.image,0,0,width,height)
+        if (!backdrop.classList.contains('composed')) backdrop.classList.add('composed')
+      }
+      reveal = Math.min(1,reveal+dt*1.6)
+      const amount = fade*reveal*reveal*(3-2*reveal)
+      const travel = offset(subjectZ)*amount
+      const zoom = travel*z/lens
+      view.size = 1+zoom
+      view.x = tx*travel-540*zoom
+      view.y = ty*travel-206*zoom
+      ctx.save()
+      ctx.globalAlpha = Math.min(1,amount*3)
+      ctx.transform(view.size,0,0,view.size,view.x,view.y)
+      ctx.drawImage(plate,edge,0,width-edge,height)
+      ctx.restore()
+    }
+    return view
+  }
+  return { select, fit, project, reset }
+}

@@ -1,3 +1,5 @@
+import { livingWorlds } from './living-worlds.js'
+
 // Positions are in artwork space (860 units wide), before the viewport crop.
 // Reuse the weather clock and drawing buffer, including the fade between worlds.
 export function sceneLights(ctx) {
@@ -58,6 +60,9 @@ export function sceneLights(ctx) {
     glow(ivory,x,y,r*.54,r*.06,alpha,angle+PI/2)
     glow(ivory,x,y,r*.14,r*.14,alpha)
   }
+  function citadel(t,fade) {
+    glow(amber,516,92,96,98,fade*(.13+.08*sin(t*1.4)))
+  }
   function dnd(t,fade) {
     // Follow the sun-facing edge of the sword up to its tip.
     const u = (t%6.8)/2.9
@@ -70,12 +75,11 @@ export function sceneLights(ctx) {
     }
     const gleam = (.5+.5*cos(t*1.64-2.8))**5
     glint(674,245,21,fade*(.17+.77*gleam),.28*t,amber)
-    glow(amber,516,92,96,98,fade*(.13+.08*sin(t*1.4)))
     const rim = 31*sin(.93*t)
     glow(ivory,575+rim,183+.005*rim*rim,26,2,fade*(.3+.23*sin(1.7*t)),.01*rim)
   }
 
-  function vampire(t,fade) {
+  function moon(t,fade) {
     // A passing cloud dims the blood moon. The two rubies catch its return.
     const phase = t*.97
     glow('#fa1639',497,98,128,124,fade*(.13+.09*sin(phase)))
@@ -84,20 +88,27 @@ export function sceneLights(ctx) {
       vapour('#1a1021',550-143*u,117+28*sin(5*u+i),65,.44,
         fade*.28*sin(PI*u),-.13+.17*sin(phase+i))
     }
+    glow(amber,424,187,14,17,fade*(.32+.14*sin(2*t)))
+  }
+  function vampire(t,fade,closed) {
+    const phase = t*.97
     const pulse = (.5+.5*sin(phase*1.7))**4
     glow('#ff082c',724,181,9,13,fade*(.22+.6*pulse))
     glint(726,176,12,fade*pulse,-.64,'#ff4960')
     glow('#f80828',653,300,10,19,fade*(.17+.61*(.5+.5*sin(phase*1.7-1))**4),.56)
-    glow('#ff2538',637,104,5,2.4,fade*(.12+.55*pulse),-.2)
-    glow(amber,424,187,14,17,fade*(.32+.14*sin(2*t)))
+    glow('#ff2538',637,104,5,2.4,fade*(1-closed)*(.12+.55*pulse),-.2)
   }
 
-  function dishonored(t,fade) {
+  function harbour(t,fade) {
     for (let i=0;i<9;i++) {
       const u = (t*.23+i/9)%1
       vapour('#071621',350+55*u*u+5*sin(u*7+i)*u,112-101*u,
         6+29*u,1.45,fade*.53*sin(PI*u)**.6,.24+u*.88)
     }
+    glow('#fff279',272,313,28,34,fade*(.5+.12*sin(5*t)+.06*cos(13*t)))
+    ripples(t,fade,499,367,ice)
+  }
+  function dishonored(t,fade) {
     // A strip of cold sky reflected in two convex lenses of different widths.
     for (const [x,y,rx,ry,lag] of [[535,140,8,17,0],[587,125,19,21,.29]]) {
       const u = (t%5.8-lag)/2.25
@@ -111,8 +122,6 @@ export function sceneLights(ctx) {
       glow('#eaffff',x+rx*(2.9*u-1.45),y,rx*.44,ry*2.3,.73*light,.4)
       ctx.restore()
     }
-    glow('#fff279',272,313,28,34,fade*(.5+.12*sin(5*t)+.06*cos(13*t)))
-    ripples(t,fade,499,367,ice)
   }
 
   function ripples(t,fade,x,y,color) {
@@ -124,7 +133,7 @@ export function sceneLights(ctx) {
     }
   }
 
-  function cyberpunk(t,fade) {
+  function city(t,fade) {
     // Tail lights trace the elevated road, then reflect in the canal.
     for (let i=0;i<13;i++) {
       const u = ((t+4.4-i*.023)%4.4)/2.65
@@ -135,9 +144,12 @@ export function sceneLights(ctx) {
       glow('#ff17c3',x,y,23,10,shine*.53,a)
       glow(i<3 ? '#ffecfa' : '#ff58be',x,y,8,1.7,shine,a)
     }
+    glow('#ff21c5',484,94,29,157,fade*(.21+.17*cos(3*t)))
+    ripples(t,fade,445,354,'#ff65d6')
+  }
+  function cyberpunk(t,fade) {
     const pulse = .5+.5*sin(t*2.3)
     glow('#0adfff',683,271,46,16,fade*(.13+.47*pulse),-.67)
-    glow('#ff21c5',484,94,29,157,fade*(.21+.17*cos(3*t)))
     // Power travels from temple to cheek along the two existing inlays.
     const u = (t%4.4)/2.1
     if (u<1) {
@@ -155,9 +167,11 @@ export function sceneLights(ctx) {
       ctx.stroke()
       ctx.restore()
     }
-    ripples(t,fade,445,354,'#ff65d6')
   }
 
+  function valley(t,fade) {
+    glow(ice,510,112,86,99,fade*(.07+.09*sin(t*.83+.4)**2))
+  }
   function werewolf(t,fade) {
     // A compact exhalation expands into cold air, trails left and dissipates.
     const phase = t%4.9
@@ -170,16 +184,17 @@ export function sceneLights(ctx) {
     }
     glow(amber,613,124,10,6,fade*(.13+.55*breath),-.55)
     glow(amber,569,136,3,5,fade*(.13+.47*breath),-.43)
-    glow(ice,510,112,86,99,fade*(.07+.09*sin(t*.83+.4)**2))
   }
 
-  function hunter(t,fade) {
+  function ruins(t,fade) {
     // Flames catch through the individual arches behind the hunter.
     for (const [x,y,r] of [[484,232,18],[466,163,6],[478,159,6],[490,157,6],[502,154,6],[549,203,19]]) {
       const heat = .58+.18*sin(6*t+x)+.13*sin(11*t+y)+.07*cos(t*17+x)
       glow('#ff6917',x,y,r*2.1,42,fade*.52*heat)
       glow('#ffdf74',x,y-8*heat,r,31*heat,fade*.8*heat)
     }
+  }
+  function hunter(t,fade) {
     const aim = -.18+.037*sin(t*1.63)+.012*sin(t*3)
     glow(ivory,498,379,22,24,fade*(.54+.12*cos(t*3)))
     glow('#ffb344',393,379-105*aim,135,27,fade*.32,aim)
@@ -190,5 +205,40 @@ export function sceneLights(ctx) {
       glow(ivory,498-d,y,2,1.5,fade*.91*dust*sin(PI*(d-35)/193))
     }
   }
-  return { dnd, vampire, dishonored, cyberpunk, werewolf, hunter }
+  // The key light is broad. Only actual reflective details on the portrait
+  // return a sharp highlight as the source passes them.
+  const surfaces = {
+    dnd:[amber, [399,193,-.41], [674,245,.28], [573,212,-.55]],
+    vampire:['#ff4660', [724,181,.83], [653,300,-.8]],
+    dishonored:[ice, [587,125,.52], [535,140,.52], [611,261,-.2]],
+    cyberpunk:['#37d8ff', [672,114,-.59], [699,269,-.55], [705,168,.67]],
+    werewolf:['#9eeeda', [613,124,-.56], [569,136,.7], [555,184,-.2]],
+    hunter:[amber, [498,379,-.25], [742,369,.3], [732,192,-.8]],
+  }
+  function illuminate(id,view,fade) {
+    const strength = view.light*fade
+    if (strength<.01) return
+    const x = (view.lampX-view.x)/view.size
+    const y = (view.lampY-view.y)/view.size
+    const material = surfaces[id]
+    glow(material[0],x,y,119,154,strength*.16,-.26)
+    for (let i=1;i<material.length;i++) {
+      const [cx,cy,a] = material[i]
+      const dx = x-cx, dy = y-cy
+      const shine = Math.max(0,1-(dx*dx+dy*dy)/17600)**3
+      if (shine>.012) glint(cx+dx*.059,cy+dy*.059,18,shine*strength*.85,a+.004*dx,material[0])
+    }
+  }
+  const animate = livingWorlds(ctx)
+  const setting = { dnd:citadel, vampire:moon, dishonored:harbour, cyberpunk:city, werewolf:valley, hunter:ruins }
+  const character = { dnd, vampire, dishonored, cyberpunk, werewolf, hunter }
+  return (id,time,fade,view) => {
+    setting[id](time,fade)
+    ctx.save()
+    ctx.transform(view.size,0,0,view.size,view.x,view.y)
+    const closed = animate(id,time,fade,view.image) || 0
+    character[id](time,fade,closed)
+    illuminate(id,view,fade)
+    ctx.restore()
+  }
 }

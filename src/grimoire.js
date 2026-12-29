@@ -2,6 +2,7 @@ import {
   BufferGeometry, CanvasTexture, DoubleSide, Float32BufferAttribute, Group,
   Mesh, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, WebGLRenderer,
 } from 'three'
+import { flyingRunes, runeStrip, traceRunes } from './incantation.js'
 
 const numerals = ['I','II','III','IV','V','VI']
 const turn = Math.PI * 2
@@ -120,10 +121,10 @@ function binding(paper) {
   return c.canvas
 }
 
-function spread(paper,art,game,index) {
+function spread(paper,blank,art,game,index) {
   const c = surface(1024)
   c.drawImage(paper,0,0)
-  c.drawImage(paper,512,0)
+  c.drawImage(blank,512,0)
   if (art) {
     const { image, x, width } = art
     c.drawImage(image,x,0,width,image.naturalHeight,13,13,486,646)
@@ -139,7 +140,6 @@ function spread(paper,art,game,index) {
     seal(c,256,336,ink)
   }
   c.translate(512,0)
-  border(c,'#884813')
   c.fillStyle=ink
   c.font = '700 28px Cinzel,Georgia,serif'
   c.fillText('·   ' + numerals[index] + '   ·',256,75)
@@ -238,12 +238,13 @@ function boardMaterial(cover) {
   })
 }
 
-function paperMaterial(side) {
+function paperMaterial(side,blank) {
   return new ShaderMaterial({
     side: DoubleSide,
     uniforms: {
       side: { value:side }, amount: { value:0 }, shade: { value:0 },
       front: { value:null }, back: { value:null },
+      vellum: { value:blank }, writing: { value:1 },
     },
     vertexShader: `
       varying vec2 coord;
@@ -269,19 +270,34 @@ function paperMaterial(side) {
     fragmentShader: `
       varying vec2 coord;
       varying float light;
-      uniform sampler2D front, back;
-      uniform float side;
+      uniform sampler2D front, back, vellum;
+      uniform float side, writing;
       void main() {
         bool face=gl_FrontFacing==(side>0.);
         float s=face ? side : -side;
         vec2 st=vec2(.5+s*.5*coord.x,coord.y);
         vec3 color=face ? texture2D(front,st).rgb : texture2D(back,st).rgb;
+        if(s>0. && writing<1.) {
+          // Read the same material under the print. The advancing edge
+          // follows the page fibres, so the letters take ink on the curl.
+          vec3 stock=texture2D(vellum,coord).rgb;
+          vec2 p=vec2(coord.x,1.-coord.y);
+          float title=.065+.31*p.x+.13*p.y;
+          float seal=.33+1.48*length((p-vec2(.5,.624))*vec2(.762,1.));
+          float wait=mix(title,seal,smoothstep(.33,.37,p.y));
+          wait=mix(wait,.66+.26*p.x,smoothstep(.835,.89,p.y));
+          float edge=writing-clamp(wait+(stock.g-.76)*.18,.065,.93);
+          float wet=1.-smoothstep(.0,.09,abs(edge));
+          float deposit=smoothstep(-.06,.06,edge);
+          vec3 gilt=vec3(1.,.72,.25)*wet*max(.0,stock.r-color.r);
+          color=mix(stock,color,deposit)+gilt;
+        }
         gl_FragColor=vec4(color*light,1.);
       }`,
   })
 }
 
-function book3D(canvas,context,cover) {
+function book3D(canvas,context,cover,blank,runes) {
   const renderer = new WebGLRenderer({canvas,context,alpha:true})
   const scene = new Scene()
   const camera = new PerspectiveCamera(30,1,.1,15)
@@ -290,17 +306,19 @@ function book3D(canvas,context,cover) {
   const volume = new Group()
   const boards = boardMaterial(new CanvasTexture(cover))
   const paper = new PlaneGeometry(1,1,44,6)
+  const vellum = new CanvasTexture(blank)
+  const cast = flyingRunes(volume,runes)
   scene.add(volume)
   function half(side) {
     const group = new Group()
-    const leaf = new Mesh(paper,paperMaterial(side))
+    const leaf = new Mesh(paper,paperMaterial(side,vellum))
     leaf.frustumCulled = false
     group.add(new Mesh(boardGeometry(side),boards),leaf)
     volume.add(group)
     return {group, values:leaf.material.uniforms}
   }
   const left = half(-1), right = half(1)
-  const loose = new Mesh(paper,paperMaterial(1))
+  const loose = new Mesh(paper,paperMaterial(1,vellum))
   loose.frustumCulled = false
   volume.add(loose)
   const page = loose.material.uniforms
@@ -316,7 +334,7 @@ function book3D(canvas,context,cover) {
       camera.fov = 360/Math.PI*Math.atan(3.69*h/(10*w))
       camera.setViewOffset(w,h,0,-margin,w,h+margin)
     },
-    draw(from,to,amount,side,opening) {
+    draw(from,to,amount,side,opening,writing,flight) {
       if (context.isContextLost()) return
       const shadow = Math.sin(amount*Math.PI)
       // When the heading sits directly above the book, keep the top of
@@ -324,9 +342,11 @@ function book3D(canvas,context,cover) {
       volume.scale.z = stacked.matches ? 1-.52*shadow : 1
       left.values.shade.value = shadow*(.5+side*(amount-.5))
       right.values.shade.value = shadow-left.values.shade.value
-      left.values.front.value = left.values.back.value = side>0 ? from : to
-      right.values.front.value = right.values.back.value = side>0 ? to : from
-      loose.visible = from!==to
+      left.values.front.value = left.values.back.value = side>0 && amount<1 ? from : to
+      right.values.front.value = right.values.back.value = side>0 || amount===1 ? to : from
+      right.values.writing.value = side>0 || amount===1 ? writing : 1
+      loose.visible = from!==to && amount<1
+      page.writing.value = side<0 ? writing : 1
       page.side.value = side
       page.amount.value = amount
       page.front.value = from
@@ -336,46 +356,77 @@ function book3D(canvas,context,cover) {
       volume.position.x = -.72*closed
       volume.position.y = .06
       volume.rotation.x = -.55-.08*closed
+      cast(flight,side,stacked.matches)
       renderer.render(scene,camera)
     },
   }
 }
 
 // Lower-cost edition, also used when the browser has no WebGL context.
-function book2D(canvas) {
+function book2D(canvas,blank,runes) {
   const c = canvas.getContext('2d')
+  // Bake the bent contours once. Canvas 2D only moves a translucent wash
+  // over the printed leaf during the reveal, not 512 separate paper strips.
+  function leaf(ctx,image,sign,offset) {
+    ctx.fillStyle='#886038'
+    for (let i=0;i<256;i++) {
+      const x = 2*i, y = -300-110*curve(i/256)
+      ctx.fillRect(x,y+610,3,33)
+      ctx.drawImage(image,sign<0 ? 510-x:offset+x,0,2,672,x,y,2,624)
+    }
+    const shade=ctx.createLinearGradient(0,0,512,0)
+    shade.addColorStop(0,'#1b0803b0')
+    shade.addColorStop(.24,'#1b080300')
+    shade.addColorStop(1,'#1b08032c')
+    ctx.fillStyle=shade
+    ctx.fillRect(0,-323,512,656)
+  }
+  const clean=surface(512,650)
+  clean.translate(0,330)
+  leaf(clean,blank,1,0)
+  const wash=surface(512,650)
+  const place=(i,x,y,z,alpha) => {
+    const size = 46+46*alpha
+    c.globalAlpha=alpha
+    c.drawImage(runes,i*128,0,128,128,600+325*x-size/2,379-277*(.85*y+.46*z)-size/2,size,size)
+  }
   return {
-    texture: image => ({image}),
+    texture(image) {
+      const spread=surface(1200,840)
+      for (const sign of [-1,1]) {
+        spread.setTransform(sign,0,0,1,600,377)
+        spread.fillStyle='#482717'
+        spread.strokeStyle='#c39855'
+        spread.lineWidth=5
+        spread.fillRect(0,-328,544,692)
+        spread.strokeRect(0,-328,544,692)
+        leaf(spread,image,sign,512)
+      }
+      return {image:spread.canvas}
+    },
     resize(w,h) {
       canvas.width = w
       canvas.height = Math.round(h*1.42)
       c.setTransform(w/1200,0,0,h/840,0,.42*h)
     },
-    draw(from,to) {
-      c.clearRect(0,0,1200,840)
-      for (const sign of [-1,1]) {
+    draw(from,to,amount,side,opening,writing,flight) {
+      c.clearRect(0,-354,1200,1194)
+      c.drawImage(to.image,0,0)
+      if (writing<1) {
+        const y=writing*1540-130
+        const fade=wash.createLinearGradient(0,y,93,y+74)
+        fade.addColorStop(0,'#fff0')
+        fade.addColorStop(.4,'#fff')
+        wash.globalCompositeOperation='copy'
+        wash.drawImage(clean.canvas,0,0)
+        wash.globalCompositeOperation='destination-in'
+        wash.fillStyle=fade
+        wash.fillRect(0,0,512,650)
+        c.drawImage(wash.canvas,600,47)
+      }
+      if (flight>0 && flight<1) {
         c.save()
-        c.translate(600,377)
-        c.scale(sign,1)
-        c.fillStyle='#482717'
-        c.strokeStyle='#c39855'
-        c.lineWidth=5
-        c.fillRect(0,-328,544,692)
-        c.strokeRect(0,-328,544,692)
-        for (let i=0;i<256;i++) {
-          const u = i/256
-          const x = 2*i
-          const y = -300-110*curve(u)
-          c.fillStyle='#886038'
-          c.fillRect(x,y+610,3,33)
-          c.drawImage(to.image,sign<0 ? 510-x:512+x,0,2,672,x,y,2,624)
-        }
-        const shade=c.createLinearGradient(0,0,512,0)
-        shade.addColorStop(0,'#1b0803b0')
-        shade.addColorStop(.24,'#1b080300')
-        shade.addColorStop(1,'#1b08032c')
-        c.fillStyle=shade
-        c.fillRect(0,-323,512,656)
+        traceRunes(flight,side,place)
         c.restore()
       }
     },
@@ -443,7 +494,7 @@ export function mountGrimoire(root,games,motion,select) {
   root.append(makeHalo(),canvas,marks)
   let current, next, desired, revision=0, loading=-1
   let near=false, visible=false, opened=false, frame=0, start=0
-  let paper, context, volume, width, height
+  let paper, blank, context, volume, width, height
   const wrapIndex = i => (i+games.length)%games.length
   bindPages(root,delta=>select(wrapIndex(desired+delta)))
   marks.addEventListener('keydown',event=>{
@@ -468,24 +519,32 @@ export function mountGrimoire(root,games,motion,select) {
     frame=0
     if (!visible || document.hidden) return
     if (!current) current = next
-    const skip = motion.matches || !context || (opened && current===next)
-    const duration = opened ? 740:1160
+    const skip = motion.matches || (opened && current===next)
     if (!start) start=now
-    const t = skip ? 1:Math.min(1,(now-start)/duration)
-    const value = t*t*(3-2*t)
     const delta = next.index-current.index
     const wrap = Math.abs(delta)===games.length-1
     const side = Math.sign(wrap ? -delta:delta)||1
-    if (t===1) {
+    // Ink starts once the new parchment faces the reader. A reverse turn
+    // must pass the spine before any of the new title can be seen.
+    const delay = !context ? 0 : !opened ? 450 : side>0 ? 310 : 385
+    const duration = delay + (context ? 765:690)
+    const elapsed = skip ? duration:now-start
+    const flight = Math.min(1,elapsed/duration)
+    const writing = Math.max(0,(Math.min(duration,elapsed)-delay)/(duration-delay))
+    const t = context ? Math.min(1,elapsed/(opened ? 740:1160)) : 1
+    const value = t*t*(3-2*t)
+    const done = flight===1
+    if (done) {
       if (current!==next) current.texture.dispose?.()
       current=next
       opened=true
       start=0
       root.classList.add('opened')
     }
-    root.classList.toggle('unbound',t===1 && current.index===desired)
-    volume.draw(current.texture,next.texture,value,side,opened ? 1:value)
-    if (t<1) request()
+    root.classList.toggle('inscribing',!done)
+    root.classList.toggle('unbound',done && current.index===desired)
+    volume.draw(current.texture,next.texture,value,side,opened ? 1:value,writing,flight)
+    if (!done) request()
     else loadPage()
   }
 
@@ -504,7 +563,7 @@ export function mountGrimoire(root,games,motion,select) {
       current.texture.dispose?.()
       current=null
     }
-    next={index,texture:volume.texture(spread(paper,art,games[index],index))}
+    next={index,texture:volume.texture(spread(paper,blank,art,games[index],index))}
     start=0
     request()
   }
@@ -522,8 +581,13 @@ export function mountGrimoire(root,games,motion,select) {
   function prepare() {
     if (!near || volume) return
     paper=vellum()
+    const page=surface()
+    page.drawImage(paper,0,0)
+    border(page,'#884813')
+    blank=page.canvas
+    const runes=runeStrip()
     context=canvas.getContext('webgl2',{alpha:true,antialias:true,stencil:false})
-    volume=context ? book3D(canvas,context,binding(paper)) : book2D(canvas)
+    volume=context ? book3D(canvas,context,binding(paper),blank,runes) : book2D(canvas,blank,runes)
     if (width) volume.resize(width,height)
     loadPage()
   }
