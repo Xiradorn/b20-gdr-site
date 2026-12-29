@@ -80,19 +80,34 @@ export function createArmillary(canvas) {
   settings(meridian,crystal,.021,.054,.018)
   band(equator,.86,.008)
   band(equator,.83,.003)
-  // Compile at idle instead of paying the shader setup cost mid-transition.
-  renderer.setSize(2,2,false)
-  renderer.render(scene,camera)
+  // Compile at idle without drawing a 2 px placeholder. On WebKit a live
+  // buffer resized after its first render can disappear from the compositor
+  // even when readPixels still returns a complete image.
+  renderer.compile(scene,camera)
+  const quarterTurn = new Matrix4().makeRotationZ(Math.PI/2)
+  canvas.style.transformOrigin = '0 0'
   let width, height, position
   return {
     pose(w,h,view,travel,diameter,opacity) {
       if (w !== width || h !== height) {
+        if (!width) {
+          const quality = Math.min(devicePixelRatio,1.35,Math.sqrt(1250000/(w*h)))
+          renderer.setSize(Math.round(w*quality),Math.round(h*quality),false)
+        }
         width = w
         height = h
-        const quality = Math.min(devicePixelRatio,1.35,Math.sqrt(1250000/(w*h)))
-        renderer.setSize(Math.round(w*quality),Math.round(h*quality),false)
+        // Rotate the projection and undo the rotation in CSS, keeping
+        // the drawing buffer and the direction of the reflections intact.
+        const turned = (w>h) !== (canvas.width>canvas.height)
+        canvas.style.width = (turned ? h : w)+'px'
+        canvas.style.height = (turned ? w : h)+'px'
+        canvas.style.transform = turned ? 'translateX('+w+'px) rotate(90deg)' : ''
         camera.aspect = w/h
         camera.updateProjectionMatrix()
+        if (turned) {
+          camera.projectionMatrix.premultiply(quarterTurn)
+          camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
+        }
       }
       const unit = 2*camera.position.z*Math.tan(camera.fov*Math.PI/360)/h
       const open = Math.min(1,travel/.47)

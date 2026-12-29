@@ -82,6 +82,44 @@ test('WebKit mobile, la hero riparte dopo rotazione, movimento ridotto e ritorno
   await page.waitForFunction(before => document.querySelector('.landscape').style.transform !== before, camera)
 })
 
+test('WebKit mobile, le gemme del portale restano visibili dopo la rotazione', { skip }, async t => {
+  const page = await mobilePage(t)
+  await page.keyboard.press('Escape')
+  await page.locator('#prologue').waitFor({state:'detached'})
+  if (!await page.locator('#embers').evaluate(c => !!c.getContext('webgl2'))) return t.skip('WebGL 2 assente')
+  for (const viewport of [portrait,{width:844,height:390}]) {
+    await page.setViewportSize(viewport)
+    await page.evaluate(() => {
+      const start = scrollY+document.querySelector('#community').getBoundingClientRect().top
+      scrollTo({top:start-innerHeight*.55,behavior:'instant'})
+    })
+    await page.waitForFunction(() => {
+      const c = document.querySelector('.armillary')
+      return !c.hidden && c.getBoundingClientRect().width===innerWidth && Number(c.style.opacity)>.98
+    })
+    // Test the actual composite. A blank layer can still have a valid GL
+    // buffer, so sampling the 3D context alone misses this WebKit failure.
+    const png = await page.screenshot({scale:'css'})
+    const turquoise = await page.evaluate(async src => {
+      const image = new Image()
+      image.src = src
+      await image.decode()
+      const c = document.createElement('canvas')
+      c.width = image.width
+      c.height = image.height
+      const ctx = c.getContext('2d')
+      ctx.drawImage(image,0,0)
+      const pixels = ctx.getImageData(0,0,c.width,c.height).data
+      let n = 0
+      for (let i=0;i<pixels.length;i+=4) {
+        if (pixels[i]<65 && pixels[i+1]>105 && pixels[i+2]>110) n++
+      }
+      return n
+    },'data:image/png;base64,'+png.toString('base64'))
+    assert.ok(turquoise>20,'Gemme assenti a '+viewport.width+' px')
+  }
+})
+
 test('WebKit mobile, i sei mondi restano allineati dopo salti rapidi e rotazione', { skip }, async t => {
   const page = await mobilePage(t,'#strumenti')
   assert.equal(await page.locator('.fps-meter').count(),0)

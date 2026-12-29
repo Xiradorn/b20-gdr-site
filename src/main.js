@@ -344,7 +344,9 @@ function measure() {
     navOffset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)
     // Rotation reflows the tavern above the panorama. Keep a docked scene
     // under the menu without pulling readers back from a partial scroll.
-    if (worldsAligned && screenWidth !== width) chapters[2].scrollIntoView({behavior:'instant'})
+    // A return to the top and a rotation can arrive in the same frame.
+    // In that case the last measured alignment is already stale.
+    if (worldsAligned && screenWidth !== width && scrollY>0) chapters[2].scrollIntoView({behavior:'instant'})
     stageHeight = height
     screenWidth = width
     measureCrop()
