@@ -205,7 +205,17 @@ test('Privacy e SEO, pagina dedicata raggiungibile, URL canonici e preferenze co
   const link = p.locator('footer a[href$="privacy.html"]')
   assert.ok(await link.isVisible())
   await p.goto(await link.evaluate(el => el.href))
-  await checkMetadata(publicSite+'privacy.html')
+  // The static FTP file stays addressable by name. Sites redirects it to /privacy.
+  const canonical = publicSite + 'privacy'
+  await checkMetadata(canonical)
+  const schema = JSON.parse(await p.locator('script[type="application/ld+json"]').textContent())
+  assert.equal(schema.url,canonical)
+  const urls = await p.evaluate(async () => {
+    const xml = await (await fetch('./sitemap.xml')).text()
+    const sitemap = new DOMParser().parseFromString(xml,'application/xml')
+    return [...sitemap.querySelectorAll('loc')].map(node => node.textContent)
+  })
+  assert.deepEqual(urls,[publicSite,canonical])
   assert.notEqual(await p.title(),homeTitle)
   assert.match(await p.locator('h1').innerText(),/privacy/i)
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth),390)
