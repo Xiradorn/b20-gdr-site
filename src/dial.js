@@ -5,17 +5,22 @@ export function makeDial() {
   ring.setAttribute('viewBox', '-320 -320 640 640')
   ring.setAttribute('aria-hidden', 'true')
   ring.classList.add('dial')
+  // Rotate a single engraved path. Giving each tick its own transform
+  // forces a whole SVG subtree to be restyled during a touch scroll.
   const marks = Array.from({length: 120}, (_, i) => {
     const major = i % 10 === 0
     const mid = i % 5 === 0
-    return `<g transform="rotate(${i * 3})">
-      <path d="M0 -288v${major ? 24 : mid ? 16 : 7}"/>
-      ${major ? '<path d="M0 -316 6 -298 0 -292 -6 -298Z M0 -245 8 -222 0 -179 -8 -222Z"/>' : ''}
-    </g>`
+    const angle = i*Math.PI/60
+    const c = Math.cos(angle), s = Math.sin(angle)
+    const at = (x,r) => (c*x+s*r).toFixed(3)+' '+(s*x-c*r).toFixed(3)+' '
+    const tick = 'M'+at(0,288)+at(0,major ? 264 : mid ? 272 : 281)
+    if (!major) return tick
+    return tick+'M'+at(0,316)+at(6,298)+at(0,292)+at(-6,298)+'Z'
+      +'M'+at(0,245)+at(8,222)+at(0,179)+at(-8,222)+'Z'
   }).join('')
   ring.innerHTML = `<g stroke="currentColor" fill="none" stroke-width="1">
     ${[288,279,259,245,197,158,150,106].map(radius => '<circle r="' + radius + '"/>').join('')}
-    <g class="gears">${marks}</g>
+    <path class="gears" d="${marks}"/>
     <path d="M0 -197 171 99H-171Z M0 197 171 -99H-171Z"/>
     <path d="M0 -150 130 -75V75L0 150 -130 75V-75Z M0 -150 130 75H-130Z M0 150 130 -75H-130Z"/>
     <circle r="82" stroke-dasharray="2 7"/>
@@ -52,7 +57,9 @@ export function makeHalo(stage) {
     if (w !== width || h !== height) {
       width = w
       height = h
-      scale = Math.min(1.75,devicePixelRatio,Math.sqrt(1500000/(w*h)))
+      // The soft halo surrounds the sharp, separately rendered engraving.
+      const phone = w<=760 || (h<=600 && matchMedia('(pointer:coarse)').matches)
+      scale = Math.min(1.75,devicePixelRatio,Math.sqrt((phone ? 490000 : 1500000)/(w*h)))
       canvas.width = Math.round(width*scale)
       canvas.height = Math.round(height*scale)
     }
@@ -86,22 +93,21 @@ export function makeHalo(stage) {
     ctx.arc(0,0,edge+1,0,tau)
     ctx.stroke()
     ctx.fillStyle = spark
-    ctx.save()
-    ctx.rotate(progress*3.8)
     for (const mote of dust) {
       const t = (time*mote.speed + mote.phase + progress*2)%1
-      const angle = mote.direction + t*(.12+mote.depth*.4)
+      const angle = progress*3.8 + mote.direction + t*(.12+mote.depth*.4)
       const r = edge+1+t*t*spread*(1.4+3.3*mote.depth)
       const size = 1.6+4*mote.depth
+      const x = Math.cos(angle)*r, y = Math.sin(angle)*r
+      if (Math.abs(x)>width/2+size*2 || y < -center-size*2 || y>height-center+size*2) continue
       ctx.save()
-      ctx.translate(Math.cos(angle)*r,Math.sin(angle)*r)
+      ctx.translate(x,y)
       ctx.rotate(angle-.75)
       ctx.scale(size,size*1.85)
       ctx.globalAlpha = power*Math.sin(t*Math.PI)
       ctx.fillRect(-1,-1,2,2)
       ctx.restore()
     }
-    ctx.restore()
     for (let i=0; i<3; i++) {
       const rot = (time*.88 + progress*6 + i*tau/3)
       ctx.save()

@@ -8,20 +8,20 @@ const profiles = {
   werewolf: 'M353 493L389 447Q459 403 478 334Q484 273 577 225L544 197L552 165L543 121L551 87L544 20L574 45L618 -4H875V493Z',
   hunter: 'M342 493Q379 406 448 361Q464 283 519 264L564 206L604 201L596 149Q588 59 667 -4H875V493Z',
 }
-const width = 860, height = width*941/1672, edge = 270
+const width = 860, height = width*941/1672
 const lens = 860, subjectZ = 215
 const clamp = n => Math.min(1,Math.max(0,n))
 
 // Only the selected character needs a transparent plate. Rasterise the
 // outline once, at native resolution, and reuse it during the shot.
-function expose(plate,id,source) {
+function expose(plate,id,source,start,end) {
   const scale = source.naturalWidth/width
-  plate.width = Math.round((width-edge)*scale)
+  plate.width = Math.ceil((end-start)*scale)
   plate.height = source.naturalHeight
   const ctx = plate.getContext('2d')
   if (!ctx) return false
   const path = new Path2D(profiles[id])
-  ctx.setTransform(scale,0,0,scale,-edge*scale,0)
+  ctx.setTransform(scale,0,0,scale,-start*scale,0)
   ctx.lineJoin = 'round'
   ctx.fill(path)
   for (let i=6;i>0;i--) {
@@ -39,6 +39,7 @@ export function worldDepth(rail,ctx) {
   const plate = document.createElement('canvas')
   const view = { x:0, y:0, size:1, nearX:0, nearY:0, light:0, u:.5, v:.5, image:null }
   let id, art, backdrop, source, reveal = 0, touch = 0
+  let start, end, edge
   let u = .5, v = .5, active = false, aspect = 1
   const aim = e => {
     if (!e.isPrimary || (e.type==='pointermove' && e.buttons)) return
@@ -70,9 +71,15 @@ export function worldDepth(rail,ctx) {
     backdrop = layer
     art = style
   }
-  function fit(h) {
+  function fit(fraction,scale,left) {
     backdrop.classList.remove('composed')
-    aspect = h/rail.clientHeight
+    aspect = fraction
+    // At rest the camera sees the widest crop. Leave room for the
+    // nearest shoulder to drift past either side in response to touch.
+    start = Math.max(0,Math.floor(-left/scale)-16)
+    end = Math.min(width,Math.ceil((ctx.canvas.width-left)/scale)+16)
+    edge = Math.max(270,start)
+    if (view.image && !expose(plate,id,view.image,edge,end)) reset()
   }
   function load() {
     const url = art.backgroundImage.match(/^url\(["']?(.*?)["']?\)$/)?.[1]
@@ -80,7 +87,7 @@ export function worldDepth(rail,ctx) {
     const image = source = new Image()
     image.decoding = 'async'
     image.onload = () => {
-      if (source!==image || !expose(plate,id,image)) return
+      if (source!==image || !expose(plate,id,image,edge,end)) return
       view.image = image
     }
     image.src = url
@@ -106,7 +113,9 @@ export function worldDepth(rail,ctx) {
       // CSS artwork until the first complete frame is available.
       if (aspect<.99) {
         ctx.globalAlpha = 1
-        ctx.drawImage(view.image,0,0,width,height)
+        const unit = view.image.naturalWidth/width
+        ctx.drawImage(view.image,start*unit,0,(end-start)*unit,view.image.naturalHeight,
+          start,0,end-start,height)
         if (!backdrop.classList.contains('composed')) backdrop.classList.add('composed')
       }
       reveal = Math.min(1,reveal+dt*1.6)
@@ -119,7 +128,7 @@ export function worldDepth(rail,ctx) {
       ctx.save()
       ctx.globalAlpha = Math.min(1,amount*3)
       ctx.transform(view.size,0,0,view.size,view.x,view.y)
-      ctx.drawImage(plate,edge,0,width-edge,height)
+      ctx.drawImage(plate,edge,0,plate.width*width/view.image.naturalWidth,height)
       ctx.restore()
     }
     return view

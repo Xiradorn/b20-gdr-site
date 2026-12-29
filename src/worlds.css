@@ -15,7 +15,6 @@
 .crop-2 { --column: 99.51% }
 .sheet-notte { --sheet: url('/art/notte.webp') }
 .sheet-mondi { --sheet: url('/art/mondi.webp') }
-.gears { transform: rotate(var(--gears,0deg)) }
 .masthead .join svg { width: 16px; height: 16px }
 .fate .actions { flex-wrap: wrap; gap: 16px 26px }
 
@@ -315,10 +314,14 @@
   }
   .world-paint { height: 64% }
   .world-art { background-position: 76% 10% }
-  .world-scene::after {
-    background: linear-gradient(transparent 12%,#080e1014 22%,#080e1090 40%,var(--ink) 63%),
-      linear-gradient(90deg,#080e1055,transparent 62%);
+  .world-scene {
+    --wash-y: transparent 12%,#080e1014 22%,#080e1090 40%,var(--ink) 63%;
+    --wash-x: #080e1055 0%,transparent 62%;
   }
+  .world-scene::after {
+    background: linear-gradient(var(--wash-y)), linear-gradient(90deg,var(--wash-x));
+  }
+  .world-rail .world-scene.shaded::after { content: none }
   .world-caption {
     width: auto;
     right: var(--gutter);
@@ -372,8 +375,9 @@
   .world-caption .eyebrow { font-size: 9px }
   .world-caption h2 { margin-top: 11px; font-size: min(13.8vw,7.9svh) }
   .world-caption p { font-size: 13px; line-height: 1.49; margin-top: 11px }
-  .world-scene::after {
-    background: linear-gradient(transparent 8%,#080e1080 36%,var(--ink) 64%);
+  .world-scene {
+    --wash-y: transparent 8%,#080e1080 36%,var(--ink) 64%;
+    --wash-x: transparent 0%,transparent 100%;
   }
 }
 @media (max-width:400px) {

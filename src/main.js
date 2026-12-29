@@ -112,6 +112,7 @@ playIntro().then(() => {
   mountBrand(motion)
   measure()
   scheduleRings()
+  if (new URLSearchParams(location.search).get('fps')==='1') import('./fps.js')
 })
 // Build the die only when approaching the last chapter, or on an immediate roll.
 const loadDie = () => mount ??= import('./die.js')
@@ -143,6 +144,7 @@ const tavern = find('.inn-frame')
 const panTavern = mountTavern(tavern, motion)
 const relic = find('.relic')
 const dial = makeDial()
+const gears = dial.querySelector('.gears')
 stage.append(dial)
 const housing = document.createElement('canvas')
 housing.className = 'armillary'
@@ -351,6 +353,11 @@ function measure() {
   worldsAligned = Math.abs(rects[2].top-navOffset) < 3
   view = Math.min(stageHeight,h)
   offset = rects[1].top
+  // The portal has reached its final pose one viewport past the tavern.
+  // Continue tracking navigation and chapter reveals above, but avoid
+  // invalidating the sticky layers on every scroll through the archive.
+  const distant = offset < -view
+  if (distant && !realign && stage.classList.contains('distant')) return
   target = reduce ? 0 : clamp(1-offset/view)
   if (realign || reduce || offset < -view*.2 || offset > view+1) {
     travel = follow = target
@@ -360,7 +367,7 @@ function measure() {
   stage.parentElement.classList.toggle('in-view',visible)
   // WebKit can keep compositing the two wide sticky surfaces behind later
   // chapters. Restore them a full viewport before returning to the portal.
-  stage.classList.toggle('distant',offset < -view)
+  stage.classList.toggle('distant',distant)
   embers.hidden = reduce
   if (reduce) foreground.style.transform = landscape.style.transform = ''
   if (!visible) {
@@ -400,7 +407,7 @@ function paintPortal() {
   dial.style.width = baseSize+'px'
   dial.style.transform = 'translate(-50%,-50%) scale(' + (size/baseSize*(.15+smooth(travel*3.4)*.85)) + ') rotate(' + (travel*158) + 'deg)'
   dial.style.visibility = strength > 0 ? 'visible' : 'hidden'
-  dial.style.setProperty('--gears', (-travel*310)+'deg')
+  gears.style.transform = 'rotate('+(-travel*310)+'deg)'
   housing.hidden = !rings || !strength
   if (!housing.hidden) {
     rings.pose(screenWidth,stageHeight,view,travel,size,strength)

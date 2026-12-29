@@ -84,6 +84,7 @@ test('WebKit mobile, la hero riparte dopo rotazione, movimento ridotto e ritorno
 
 test('WebKit mobile, i sei mondi restano allineati dopo salti rapidi e rotazione', { skip }, async t => {
   const page = await mobilePage(t,'#strumenti')
+  assert.equal(await page.locator('.fps-meter').count(),0)
   await page.evaluate(() => document.fonts.ready)
   const aligned = width => page.waitForFunction(w => {
     const rail = document.querySelector('.world-rail')
@@ -110,4 +111,39 @@ test('WebKit mobile, i sei mondi restano allineati dopo salti rapidi e rotazione
   await aligned(portrait.width)
   await page.locator('.masthead .brand').tap()
   await page.waitForFunction(() => !scrollY && getComputedStyle(document.querySelector('.landscape')).visibility === 'visible')
+})
+
+test('WebKit mobile, la scena si ferma prima dei comandi e riparte col ritratto visibile', { skip }, async t => {
+  const page = await mobilePage(t,'?fps=1#strumenti')
+  const meter = page.locator('.fps-meter')
+  await page.waitForFunction(() => /^[1-9]\d* FPS$/.test(document.querySelector('.fps-meter')?.textContent))
+  await meter.tap()
+  await meter.waitFor({state:'detached'})
+  const painting = page.locator('.world-rail .scene-dnd.shaded .weather')
+  await painting.waitFor()
+  await painting.evaluate(c => {
+    const ctx = c.getContext('2d')
+    const draw = ctx.drawImage
+    window.landscapes = 0
+    ctx.drawImage = function (source,...args) {
+      if (source instanceof HTMLImageElement) window.landscapes++
+      return draw.call(this,source,...args)
+    }
+  })
+  await page.waitForFunction(() => window.landscapes>=3)
+  await painting.evaluate(c => scrollBy({top:c.getBoundingClientRect().bottom+12,behavior:'instant'}))
+  await page.waitForFunction(() => document.querySelector('.weather').getBoundingClientRect().bottom<0)
+  assert.ok((await page.locator('.world-rail').boundingBox()).y > -700)
+  const frames = () => page.evaluate(async () => {
+    for (let i=0;i<5;i++) await new Promise(requestAnimationFrame)
+    return window.landscapes
+  })
+  const stopped = await frames()
+  assert.equal(await frames(),stopped)
+  await page.locator('#strumenti').evaluate(s => s.scrollIntoView({behavior:'instant'}))
+  await page.waitForFunction(n => window.landscapes>n,stopped)
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.locator('.world-scene.shaded').waitFor({state:'detached'})
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await painting.waitFor()
 })

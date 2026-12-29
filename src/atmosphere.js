@@ -76,7 +76,8 @@ float mistDensity(vec2 p) {
   vec2 field = p*vec2(4.,13.);
   float n = fbm(field*.86 + vec2(t,.1*t));
   float wisps = fbm(field + vec2(n-t*1.6,n*.8+t*.4));
-  float bank = exp(-17.*pow(abs(p.y+.12-.14*(n-.5)),2.));
+  float height = p.y+.12-.14*(n-.5);
+  float bank = exp(-17.*height*height);
   return smoothstep(.33,.85,wisps)*bank*(.145+.28*travel);
 }
 void main() {
@@ -95,7 +96,7 @@ void main() {
   color = veil + color*(1.-veil.a);
   vec3 mist = mix(vec3(.32,.43,.46),vec3(.86,.76,.62),uv.x);
   color = mix(color,vec4(mist,1.),weight);
-  if (pulse > 0.) {
+  if (pulse > 0. && travel < .30) {
     vec4 flame = breathe(uv);
     color = mix(color,vec4(flame.rgb,1.),flame.a*(1.-smoothstep(.1,.30,travel)));
   }

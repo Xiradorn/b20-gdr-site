@@ -96,9 +96,20 @@ npm test
 
 I test compilano la versione pubblicabile e l’anteprima locale e le caricano in Chromium senza richieste a servizi esterni. Verificano il prologo iniziale e la ricarica nella stessa scheda, la continuità del movimento del portale nei due sensi, il tragitto del D20, il trascinamento di mondi e copertine, la selezione al cambio di orientamento, i gesti sullo schermo tattile, i segnalibri del grimorio, il menu mobile e da tastiera, l’archivio, i filtri, la chiusura del lettore, i collegamenti ai giochi, il movimento ridotto, le sei storie, i ritratti della taverna, la ripresa degli episodi, l’importazione di nuove campagne, l’esclusione del retrogaming e il risultato del dado con WebGL e Canvas 2D. Il lettore remoto è simulato. Per usare un eseguibile Chromium già disponibile puoi indicarne il percorso nella variabile `CHROMIUM_PATH`.
 
-Se WebKit è installato, la suite controlla anche la hero su uno schermo tattile simulato. Verifica la rotazione durante la fiammata, il movimento ridotto e il ritorno dalla taverna. La prova in Chromium simula la perdita e il ripristino di WebGL.
+Se WebKit è installato, la suite controlla anche la hero su uno schermo tattile simulato. Verifica la rotazione durante la fiammata, il movimento ridotto, il ritorno dalla taverna e la sospensione delle animazioni quando l’illustrazione esce dallo schermo. La prova in Chromium simula la perdita e il ripristino di WebGL.
 
-Per misurare la cadenza dei fotogrammi durante la fiammata, esegui `node scripts/hero-profile.js` dopo la build dell’anteprima. Puoi passare più file HTML locali per confrontarli nello stesso browser. Ad esempio, con una copia precedente in `tmp/prima.html` esegui `node scripts/hero-profile.js tmp/prima.html preview/B20.html`. Il programma usa WebKit, oppure Chromium con la variabile `ENGINE=chromium`. Riporta la mediana e il 95° percentile degli intervalli tra le chiamate di `requestAnimationFrame` in millisecondi. Sono misure locali che dipendono dal computer e dal carico di lavoro. Per valutare Safari su iPhone serve anche una prova sul dispositivo.
+### Fluidità su iPhone
+
+Per una prova in Safari, aggiungi `?fps=1` all’indirizzo della pagina, prima di un eventuale `#strumenti`. Dopo il prologo appare un contatore che puoi chiudere con un tocco. Ogni secondo indica quante volte il browser ha eseguito `requestAnimationFrame`. Su uno schermo a 120 Hz la frequenza dei richiami può superare quella dei singoli effetti. Il contatore si ferma in secondo piano e non salva o trasmette dati.
+
+Per confrontare la fiammata e i sei mondi con un’anteprima precedente, salva il vecchio HTML in `tmp/prima.html` ed esegui questi comandi.
+
+```sh
+npm run build:standalone
+node scripts/hero-profile.js --worlds tmp/prima.html preview/B20.html
+```
+
+Il programma usa WebKit, oppure Chromium con la variabile `ENGINE=chromium`. Senza `--worlds` misura solo la fiammata. Riporta la frequenza media e gli intervalli fra i richiami del browser in millisecondi. A 60 FPS un fotogramma dura circa 16,7 ms. Il 95° percentile aiuta a individuare gli scatti che la media può nascondere. Lo schermo simulato dipende dal computer e dal suo carico di lavoro.
 
 ## Risorse di terze parti
 

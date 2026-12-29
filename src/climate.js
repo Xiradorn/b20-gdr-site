@@ -1,6 +1,28 @@
 import { sceneLights } from './scene-lights.js'
 import { worldDepth } from './world-depth.js'
 
+// On phones the entire painting fits in the same canvas. Cache the two
+// gradients at the exact output size, using the CSS stops of the static
+// fallback. Their percentages refer to the full slide, including its text.
+function makeWash(canvas,style,aspect) {
+  const mask = document.createElement('canvas')
+  const w = mask.width = canvas.width, h = mask.height = canvas.height
+  const brush = mask.getContext('2d')
+  if (!brush) return
+  for (const axis of ['x','y']) {
+    const fill = brush.createLinearGradient(0,0,axis==='x' ? w : 0,axis==='y' ? h/aspect : 0)
+    const stops = style.getPropertyValue('--wash-'+axis)
+    if (!stops) return
+    for (const stop of stops.split(',')) {
+      const [color,position] = stop.trim().split(/\s+/)
+      fill.addColorStop(parseFloat(position)/100,color)
+    }
+    brush.fillStyle = fill
+    brush.fillRect(0,0,w,h)
+  }
+  return mask
+}
+
 // Move one layer between paintings at zero opacity, inside the parallax
 // wrapper but outside the slowly zooming surface.
 export function mountClimate(rail, motion) {
@@ -42,7 +64,7 @@ export function mountClimate(rail, motion) {
   const smoke = gradient('#db324e','#60051c')
   const flame = gradient('#fff3bc','#ff7014',true)
 
-  let w, h, ratio, small, view, time = 0, fade = 1
+  let w, h, ratio, small, aspect, view, time = 0, fade = 1
   // Keep the eye line clear even when the wind blows particles over a face.
   function distanceFromFace(x,y) {
     const dx = (x-(small ? .54 : .72))*(small ? 5 : 10)
@@ -197,14 +219,22 @@ export function mountClimate(rail, motion) {
   }
 
   const worlds = { dnd, vampire, dishonored, cyberpunk, werewolf, hunter }
-  let current, target, painting, art, scale, left, top
-  let frame = 0, last = 0, visible = false
+  let current, target, painting, art, scale, left, top, wash, scene
+  let frame = 0, last = 0, visible = false, shaded = false
+  function shade(active) {
+    if (shaded === active) return
+    shaded = active
+    scene.classList.toggle('shaded',active)
+  }
   function clear() {
+    shade(false)
     ctx.resetTransform()
     ctx.clearRect(0,0,canvas.width,canvas.height)
   }
   function activate() {
     current = target
+    shade(false)
+    scene = painting.parentElement
     painting.append(canvas)
     const layer = painting.querySelector('.world-art')
     art = getComputedStyle(layer)
@@ -213,16 +243,21 @@ export function mountClimate(rail, motion) {
   }
   function render(now) {
     frame = requestAnimationFrame(render)
-    const dt = Math.min(48,now-last)/1000
-    if (dt<.014) return
+    // Let a slightly early 60 Hz callback through. A hard 14 ms cutoff
+    // turns a 13/20 ms pair into a single 33 ms step on a busy display.
+    if (last && now-last < 11) return
+    const dt = last ? Math.min(48,now-last)/1000 : 1/60
     last = now
     time += dt
+    if (small && wash===undefined) wash = makeWash(canvas,art,aspect) ?? null
     if (target!==current) {
       fade = Math.max(0,fade-dt*6)
       if (!fade) activate()
     } else fade = Math.min(1,fade+dt*4)
-    clear()
-    if (!fade) return
+    if (!fade) return clear()
+    // In portrait the opaque landscape replaces every pixel of the last
+    // frame. Keep the transparent overlay clear while loading or rotated.
+    if (!small || !view?.image) clear()
     // Zoom only the registered details around the same 72% 20% origin as
     // the CSS artwork. Resampling the whole canvas each frame stalls Chromium.
     const zoom = parseFloat(art.scale) || 1
@@ -234,11 +269,26 @@ export function mountClimate(rail, motion) {
     view.lampY = (view.v*canvas.height-y)/(scale*zoom)
     lights(current,time,fade,view)
     worlds[current]()
+    // During a swipe the painting translates independently of its caption.
+    // Let CSS keep the shadow fixed behind the text until it settles.
+    if (wash && view.image && !canvas.parentElement.style.transform) {
+      ctx.resetTransform()
+      ctx.globalAlpha = 1
+      ctx.drawImage(wash,0,0)
+      shade(true)
+    } else shade(false)
   }
   function sync() {
     if (!visible || !w || !h || motion.matches || document.hidden || document.querySelector('dialog[open]')) {
       cancelAnimationFrame(frame)
       frame = last = 0
+      // The outgoing painting can slide off the rail before its fade
+      // finishes. Move the canvas so the observer can see the new one.
+      if (current!==target) {
+        clear()
+        activate()
+        fade = 0
+      }
       if (motion.matches) {
         depth.reset()
         clear()
@@ -252,23 +302,28 @@ export function mountClimate(rail, motion) {
     w = width
     h = height
     small = h < rail.clientHeight - 1
+    aspect = h/rail.clientHeight
     // Keep portrait detail at native CSS resolution through 1440 × 830.
     ratio = Math.min(devicePixelRatio,1.35,Math.sqrt((w<=760 ? 420000 : 1200000)/Math.max(1,w*h)))
     canvas.width = Math.round(w*ratio)
     canvas.height = Math.round(h*ratio)
+    shade(false)
+    wash = undefined
     // Match CSS background-size: cover at its actual background-position.
     // All six paintings are 1672 × 941, traced at a width of 860 units.
     const artHeight = 860*941/1672
     scale = Math.max(canvas.width/860,canvas.height/artHeight)
     left = (canvas.width-860*scale)*parseFloat(art.backgroundPositionX)/100
     top = (canvas.height-artHeight*scale)*parseFloat(art.backgroundPositionY)/100
-    depth.fit(h)
+    if (w && h) depth.fit(aspect,scale,left)
     sync()
   }).observe(canvas)
+  // On phones the painting ends well before the controls. Stop as soon
+  // as the art leaves the viewport, before the book starts animating.
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting
     sync()
-  }).observe(rail)
+  }).observe(canvas)
   motion.addEventListener('change',sync)
   document.addEventListener('visibilitychange',sync)
   const dialogs = new MutationObserver(sync)

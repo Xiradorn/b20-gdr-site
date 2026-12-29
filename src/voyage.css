@@ -34,6 +34,7 @@
 }
 .voyage .traveller { width: 100px; height: 100px; scale: var(--size) }
 .voyage .comet { width: 352px; height: 352px; z-index: -1 }
+.voyage .comet[hidden] { display: none }
 .palm-star {
   background:
     radial-gradient(closest-side, #fff, #ffdb91 31%, #f79138b0 45%, transparent 85%),

@@ -24,6 +24,7 @@ function makeTail(canvas) {
   ctx.lineCap = 'round'
   ctx.globalCompositeOperation = 'lighter'
   const path = []
+  canvas.hidden = true
   return (pose,color,time) => {
     while (path.length && time - path[0].time > 260) path.shift()
     const previous = path.at(-1)
@@ -31,6 +32,13 @@ function makeTail(canvas) {
     if (!previous || Math.abs(previous.x-pose.x)+Math.abs(previous.y-pose.y) > 1) {
       path.push({x:pose.x,y:pose.y,time})
     }
+    // A stationary die still spins when changing worlds. Keep the much
+    // larger, transparent trail off the compositor until it moves again.
+    if (path.length<2) {
+      if (!canvas.hidden) canvas.hidden = true
+      return false
+    }
+    if (canvas.hidden) canvas.hidden = false
     ctx.clearRect(-176,-176,352,352)
     for (let i=1;i<path.length;i++) {
       const a = path[i-1], b = path[i]
@@ -53,7 +61,7 @@ function makeTail(canvas) {
       ctx.fillStyle = color
       ctx.fillRect(dx,dy,2.1,2.1)
     }
-    return path.length>1
+    return true
   }
 }
 

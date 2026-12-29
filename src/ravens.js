@@ -63,20 +63,31 @@ export function makeRavens(foreground) {
   if (!ctx) return () => {}
   // Rasterize just the strip of bright sky between the spires and the dragon.
   const left = 728, top = 160, width = 392, height = 276
-  canvas.width = width * 2
-  canvas.height = height * 2
   canvas.style.cssText = `position:absolute;pointer-events:none;left:${left/1672*100}%;top:${top/941*100}%;width:${width/1672*100}%;height:${height/941*100}%`
   canvas.setAttribute('aria-hidden', 'true')
   foreground.append(canvas)
-  ctx.setTransform(2, 0, 0, 2, -left * 2, -top * 2)
-  ctx.fillStyle = '#191717'
+  function resize(w) {
+    const scale = Math.min(2,Math.max(1,w/1672*devicePixelRatio*1.2))
+    if (canvas.width===Math.ceil(width*scale)) return
+    canvas.width = Math.ceil(width*scale)
+    canvas.height = Math.ceil(height*scale)
+    ctx.setTransform(scale, 0, 0, scale, -left * scale, -top * scale)
+    ctx.fillStyle = '#191717'
+  }
+  new ResizeObserver(([entry]) => resize(entry.contentRect.width)).observe(foreground)
+  resize(foreground.clientWidth)
   let painted = false
 
   return function render(age, travel) {
+    const clock = (age + .64) % 17
+    const active = clock <= 9.1 && travel <= .55
+    if (!active) {
+      if (canvas.style.visibility!=='hidden') canvas.style.visibility = 'hidden'
+      return
+    }
+    if (canvas.style.visibility==='hidden') canvas.style.visibility = ''
     if (painted) ctx.clearRect(left, top, width, height)
     painted = false
-    const clock = (age + .64) % 17
-    if (clock > 9.1 || travel > .55) return
     for (const [delay, lane, span, rate] of flock) {
       const t = clock - delay
       const u = t / 6.8
