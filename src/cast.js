@@ -8,12 +8,12 @@ const number = n => String(n).padStart(2,'0')
 const specialGroup = { members: Object.keys(specials) }
 const profiles = { ...cast, ...specials }
 
-export function mountCast(openStory) {
-  mountSlider(document.querySelector('#personaggi'),openStory)
-  mountSlider(document.querySelector('#special'),openStory)
+export function mountCast(openStory,motion) {
+  mountSlider(document.querySelector('#personaggi'),openStory,motion)
+  mountSlider(document.querySelector('#special'),openStory,motion)
 }
 
-function mountSlider(section,openStory) {
+function mountSlider(section,openStory,motion) {
   const special = section.id==='special'
   const find = name => section.querySelector('.cast-'+name)
   section.append(document.querySelector('#cast-scene').content.cloneNode(true))
@@ -21,7 +21,7 @@ function mountSlider(section,openStory) {
   find('copy').append(action)
   const select = find('select')
   const roster = find('roster')
-  const stage = portraitStage(section,move)
+  const stage = portraitStage(section,move,motion)
   const positions = new Map()
   let party, current
 

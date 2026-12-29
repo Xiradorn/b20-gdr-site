@@ -22,9 +22,16 @@ npm run preview
 
 Per la pubblicazione su un hosting statico copia il contenuto di `dist/`. I percorsi relativi consentono di servire il sito anche da una sottocartella. La pubblicazione del codice su GitHub e la messa online del sito sono operazioni separate.
 
-Il sito servito via HTTP o HTTPS incorpora il lettore YouTube nella modale, sia per il film sia per gli episodi. Il lettore viene rimosso alla chiusura.
+Con il consenso per i video, il sito servito via HTTP o HTTPS incorpora il lettore YouTube nella modale, sia per il film sia per gli episodi. Il lettore viene rimosso alla chiusura.
 
-Per creare una copia apribile con un doppio clic usa `npm run build:standalone`. Il file `preview/B20.html` incorpora font, immagini e JavaScript. Per guardare i video nella modale anche da questo file, dopo la build avvia `npm run preview` e lascialo in esecuzione. Al clic su un video, il file carica nella modale la pagina `b20-player.html` da `http://127.0.0.1:4173`. In questo modo il browser invia il [referente HTTP richiesto da YouTube](https://developers.google.com/youtube/iframe_api_reference#onError). Se il server locale è spento puoi avviarlo e selezionare “Riprova” oppure aprire il video sul canale. La visione richiede una connessione a Internet.
+Per creare una copia apribile con un doppio clic usa `npm run build:standalone`. Mantieni insieme `preview/B20.html` e `preview/privacy.html`. I due file incorporano font, immagini e JavaScript. Le scelte tra pagine sono condivise solo se il browser fornisce la stessa memoria locale, come avviene servendo la build via HTTP. Per guardare i video nella modale anche da questo file, dopo la build avvia `npm run preview` e lascialo in esecuzione. Al clic su un video, il file carica nella modale la pagina `b20-player.html` da `http://127.0.0.1:4173`. In questo modo il browser invia il [referente HTTP richiesto da YouTube](https://developers.google.com/youtube/iframe_api_reference#onError). Se il server locale è spento puoi avviarlo e selezionare “Riprova” oppure aprire il video sul canale. La visione richiede una connessione a Internet.
+
+## Privacy, accessibilità e ricerca
+
+- [Informativa e contatti](privacy.html) e [pannello delle preferenze](src/consent.js) sono condivisi fra le pagine del sito. La X equivale a un rifiuto. Il browser ricorda le scelte per sei mesi in `b20:consent:v1`. Il rifiuto della ripresa cancella i punti di visione. Evita richieste, immagini e connessioni preventive verso fornitori facoltativi prima del consenso.
+- Gli utenti possono ridurre il movimento dalla schermata iniziale. La preferenza di sistema ha la precedenza. Per verificare la navigazione, prova anche Tab, Maiusc+Tab, Invio ed Esc con banner e finestre aperti.
+- Gli URL canonici, le anteprime social, i dati strutturati, `public/robots.txt` e `public/sitemap.xml` indicano `https://b20-gdr.xiradorn.chatgpt.site/`. L’accesso privato impedisce l’indicizzazione pubblica. Prima di cambiare il dominio principale aggiorna questi URL nelle due pagine e nei file pubblici, poi adegua i test.
+- Prima della pubblicazione conferma l’identità del titolare, i fornitori, le condizioni di hosting, le garanzie sui trasferimenti e i tempi di conservazione. Adatta l’informativa se il sito viene ospitato altrove.
 
 ## Contenuti
 
@@ -82,9 +89,9 @@ La selezione di partenza comprende 40 giocate, cinque gameplay e un film, per un
 
 ![Furto al Museo con la cronologia degli episodi](docs/campagna.jpg)
 
-- La [sincronizzazione YouTube](docs/youtube.md) controlla i caricamenti ogni ora tramite GitHub Actions. Il sito legge gli aggiornamenti all’apertura. Se GitHub non risponde, usa il catalogo incorporato. Il retrogaming è escluso anche dalle importazioni successive.
+- La [sincronizzazione YouTube](docs/youtube.md) controlla i caricamenti ogni ora tramite GitHub Actions. Il sito legge gli aggiornamenti solo con il consenso per il catalogo. Se GitHub non risponde, usa il catalogo incorporato. Il retrogaming è escluso anche dalle importazioni successive.
 - `src/gallery.js` gestisce le copertine e le schede. Sul desktop, “Anteprime YouTube” abilita le anteprime al passaggio del mouse. Sono disattivate con il movimento ridotto, nei browser che segnalano risparmio dati e nel file locale.
-- `src/cinema.js` e `src/cinema.css` gestiscono la modale del film e delle giocate. Il codice del lettore è condiviso in `src/youtube-player.js`. Il player si carica quando il visitatore sceglie un video o attiva e usa le anteprime. La ripresa sfrutta la [YouTube IFrame API](https://developers.google.com/youtube/iframe_api_reference). I punti di visione degli ultimi 100 video restano nel browser, nella chiave `b20:visione:v1`. Se la memoria locale è disabilitata rimangono disponibili fino alla chiusura della pagina.
+- `src/cinema.js` e `src/cinema.css` gestiscono la modale del film e delle giocate. Il codice del lettore è condiviso in `src/youtube-player.js`. Il player si carica quando il visitatore sceglie un video o attiva e usa le anteprime. La ripresa, se autorizzata insieme a YouTube, sfrutta la [YouTube IFrame API](https://developers.google.com/youtube/iframe_api_reference). I punti di visione degli ultimi 100 video restano nel browser, nella chiave `b20:visione:v1`. Se la memoria locale è disabilitata rimangono disponibili fino alla chiusura della pagina.
 - Per personalizzare una copertina, aggiorna la scheda in `src/catalog.js` e l’illustrazione in `src/library.css`. Se usi un trittico, indica pannello e ritaglio anche in `src/gallery.js`.
 
 ## I personaggi della Stagione I

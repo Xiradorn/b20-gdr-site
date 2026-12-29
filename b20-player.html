@@ -16,15 +16,17 @@
     // The local HTML file has an opaque origin. Accept one port from the
     // embedding window and only pass a validated YouTube ID to the player.
     function connect(event) {
-      if (parent === window || event.source !== parent || event.origin !== 'null') return
-      const { video, title, start } = event.data || {}
+      if (location.origin !== 'http://127.0.0.1:4173' || parent === window ||
+          event.source !== parent || event.origin !== 'null') return
+      const { video, title, start, youtube, remember } = event.data || {}
       const port = event.ports[0]
-      if (!port || typeof video !== 'string' || !/^[\w-]{11}$/.test(video) ||
+      if (youtube !== true || typeof remember !== 'boolean' || !port ||
+          typeof video !== 'string' || !/^[\w-]{11}$/.test(video) ||
           typeof title !== 'string' || !Number.isSafeInteger(start) || start < 0) return
       window.removeEventListener('message', connect)
-      const player = startPlayer(document.body, { video, title, start }, message => port.postMessage(message))
+      const player = startPlayer(document.body, { video, title, start:remember ? start : 0, remember }, message => port.postMessage(message))
       port.onmessage = ({ data }) => {
-        if (data === 'restart') player.restart()
+        if (data === 'restart') player.restart?.()
       }
       port.postMessage({ type: 'mounted' })
     }

@@ -6,7 +6,7 @@ GitHub Actions esegue i test, legge i nuovi caricamenti e salva un commit solo s
 
 ## Come arrivano i video in galleria
 
-La build include sia le [schede curate](../src/catalog.js) sia gli aggiornamenti disponibili al momento della compilazione. Anche una copia già distribuita, compresa `preview/B20.html`, può ricevere i nuovi video. [Il modulo della galleria](../src/updates.js) legge il [JSON pubblico](https://raw.githubusercontent.com/Xiradorn/b20-gdr-site/main/src/youtube.json) senza inviare credenziali e lo integra con i dati locali. Con un errore, dati malformati o un’attesa oltre 3,5 secondi, rimane disponibile il catalogo incorporato.
+La build include sia le [schede curate](../src/catalog.js) sia gli aggiornamenti disponibili al momento della compilazione. Anche una copia già distribuita, compresa `preview/B20.html`, può ricevere i nuovi video. Solo dopo il consenso agli aggiornamenti del catalogo, [il modulo della galleria](../src/updates.js) legge il [JSON pubblico](https://raw.githubusercontent.com/Xiradorn/b20-gdr-site/main/src/youtube.json) senza inviare credenziali e lo integra con i dati locali. Con un errore, dati malformati o un’attesa oltre 3,5 secondi, rimane disponibile il catalogo incorporato.
 
 - L’archivio automatico contiene un elenco di record con `id`, `title` e `date` in formato `YYYY-MM-DD`. Può essere vuoto quando tutti i video recenti hanno già una scheda.
 - L’ID YouTube identifica ogni video una sola volta. Per personalizzare titolo, durata, ordine editoriale o copertina, usa lo stesso ID in `src/catalog.js` e ripubblica la build. La scheda curata ha sempre la precedenza.

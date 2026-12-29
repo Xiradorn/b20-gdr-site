@@ -16,21 +16,39 @@ import { mountMotion } from './motion.js'
 import { mountTavern } from './tavern.js'
 
 const find = selector => document.querySelector(selector)
-// Deliver one consistent preference to all painters for the entire frame.
+// The OS preference always wins. The manual choice lasts only for this page.
 const preference = matchMedia('(prefers-reduced-motion: reduce)')
+const motionToggle = find('.motion-toggle')
 const motion = new EventTarget()
-motion.matches = preference.matches
-preference.addEventListener('change', event => {
-  motion.matches = event.matches
+let reducedByUser = false
+function syncMotion() {
+  const reduced = preference.matches || reducedByUser
+  motionToggle.hidden = preference.matches
+  motionToggle.setAttribute('aria-pressed', String(reduced))
+  document.documentElement.classList.toggle('reduce-motion', reduced)
+  if (motion.matches === reduced) return
+  motion.matches = reduced
   motion.dispatchEvent(new Event('change'))
+}
+preference.addEventListener('change', syncMotion)
+motionToggle.addEventListener('click', () => {
+  reducedByUser = !reducedByUser
+  syncMotion()
 })
+syncMotion()
 const header = find('.masthead')
 const toggle = find('.menu')
-const nav = [...document.querySelectorAll('nav a')]
+const navigation = find('#navigation')
+const nav = [...navigation.querySelectorAll('a')]
 const chapters = nav.map(a => find(a.hash))
 const fate = find('#destino')
 const tavernScene = find('.tavern')
 const tavernCopy = find('.tavern .chapter-copy')
+
+// Native fragment navigation now transfers focus past the fixed masthead.
+for (const target of document.querySelectorAll('main section[id], #giochi, #grimorio, #film')) {
+  target.tabIndex = -1
+}
 
 function showMenu(open) {
   header.classList.toggle('open', open)
@@ -38,23 +56,41 @@ function showMenu(open) {
   toggle.setAttribute('aria-label', open ? 'Chiudi il menu' : 'Apri il menu')
 }
 
-toggle.addEventListener('click', event => {
+toggle.addEventListener('click', () => {
   showMenu(!header.classList.contains('open'))
-  if (!event.detail && header.classList.contains('open')) nav[0].focus({ preventScroll: true })
+  if (header.classList.contains('open')) {
+    navigation.scrollTop = 0
+    nav[0].focus({ preventScroll: true })
+  }
+})
+navigation.addEventListener('keydown', event => {
+  if (!header.classList.contains('open') || event.altKey || event.ctrlKey || event.metaKey) return
+  const index = nav.indexOf(event.target)
+  const keys = { ArrowUp: index - 1, ArrowDown: index + 1, Home: 0, End: nav.length - 1 }
+  if (!Object.hasOwn(keys, event.key)) return
+  event.preventDefault()
+  nav[(keys[event.key] + nav.length) % nav.length].focus()
 })
 document.addEventListener('click', e => {
   if (!toggle.contains(e.target) && header.classList.contains('open')) showMenu(false)
 })
+let tabbing = false
 document.addEventListener('keydown', e => {
+  tabbing = e.key === 'Tab'
   if (e.key === 'Escape' && header.classList.contains('open')) {
     showMenu(false)
     toggle.focus()
   }
 })
+document.addEventListener('keyup', () => { tabbing = false })
 header.addEventListener('focusout', e => {
   if (e.relatedTarget && !header.contains(e.relatedTarget)) showMenu(false)
 })
-matchMedia('(max-width: 960px)').addEventListener('change', () => showMenu(false))
+matchMedia('(max-width: 960px)').addEventListener('change', event => {
+  showMenu(false)
+  if (event.matches && navigation.contains(document.activeElement)) toggle.focus({preventScroll:true})
+  if (!event.matches && document.activeElement === toggle) (navigation.querySelector('[aria-current]') ?? nav[0]).focus({preventScroll:true})
+})
 
 const dialog = find('#cinema')
 const library = find('#library')
@@ -69,7 +105,7 @@ for (const modal of [dialog,library]) {
 }
 const openStory = mountGallery(motion)
 mountTavernRoom(motion,openStory)
-mountCast(openStory)
+mountCast(openStory,motion)
 
 const voyage = mountVoyage(motion)
 let tale = tales.dnd
@@ -174,18 +210,33 @@ function scheduleRings() {
   else setTimeout(prepareRings,500)
 }
 motion.addEventListener('change',prepareRings)
+const opening = find('.opening')
+let keyboardNavigation = false
 function portalMode() {
-  find('.opening').classList.toggle('portal',!motion.matches)
+  opening.classList.toggle('portal',!motion.matches && !keyboardNavigation)
 }
 portalMode()
 motion.addEventListener('change', portalMode)
-tavernScene.addEventListener('focusin', e => {
-  if (e.target.matches(':focus-visible') && chapters[1].getBoundingClientRect().top > 0) {
-    chapters[1].scrollIntoView({behavior: 'instant'})
+// A pinned scene cannot scroll its buttons above a fixed banner. Use normal
+// document flow while tabbing through the opening, preserving the artwork.
+opening.addEventListener('focusin', event => {
+  if (!tabbing || !event.target.matches('a:focus-visible,button:focus-visible')) return
+  const obscured = stage.contains(event.target) ? travel > .15 : travel < .91
+  const available = innerHeight - (document.getElementById('cookie-banner')?.offsetHeight || 0)
+  if (!motion.matches && !keyboardNavigation && (obscured || stageHeight > available)) {
+    keyboardNavigation = true
+    portalMode()
+    realign = true
+    measure()
   }
+  event.target.scrollIntoView({block:'nearest', behavior:'instant'})
 })
-stage.addEventListener('focusin', e => {
-  if (e.target.matches(':focus-visible') && travel > .2) scrollTo({top: 0, behavior:'instant'})
+opening.addEventListener('focusout', event => {
+  if (!keyboardNavigation || opening.contains(event.relatedTarget)) return
+  keyboardNavigation = false
+  portalMode()
+  realign = true
+  requestUpdate()
 })
 
 let active = -1, travel = 0, visible = false, draw, frame = 0
@@ -244,7 +295,7 @@ function animate(now) {
   // Both layers must use the same radius even during a fast touch gesture.
   if (pending) measure()
   frame = 0
-  if (motion.matches || !visible || document.hidden || dialog.open || library.open) {
+  if (motion.matches || !visible || document.hidden || dialog.open || library.open || document.getElementById('cookie-settings')?.open) {
     heroBudget.reset()
     return
   }
@@ -320,8 +371,7 @@ addEventListener('pointermove', e => {
   aimY = .5 - e.clientY/innerHeight
 }, { passive: true })
 document.addEventListener('visibilitychange', resume)
-dialog.addEventListener('close', resume)
-library.addEventListener('close', resume)
+document.addEventListener('close', resume, true)
 
 function measure() {
   pending = false
@@ -375,12 +425,12 @@ function measure() {
   // invalidating the sticky layers on every scroll through the archive.
   const distant = offset < -view
   if (distant && !realign && stage.classList.contains('distant')) return
-  target = reduce ? 0 : clamp(1-offset/view)
+  target = reduce || keyboardNavigation ? 0 : clamp(1-offset/view)
   if (realign || reduce || offset < -view*.2 || offset > view+1) {
     travel = follow = target
     realign = false
   }
-  visible = !reduce && (offset > 0 || travel < 1)
+  visible = !reduce && (offset > 0 || (!keyboardNavigation && travel < 1))
   stage.parentElement.classList.toggle('in-view',visible)
   // WebKit can keep compositing the two wide sticky surfaces behind later
   // chapters. Restore them a full viewport before returning to the portal.
@@ -405,7 +455,7 @@ function measure() {
 function paintPortal() {
   voyage.portal(travel)
   dirty = false
-  const reduce = motion.matches
+  const reduce = motion.matches || keyboardNavigation
   const reveal = smooth((travel-.25)/.66)
   const fade = smooth(travel*2.35)
   lead.style.opacity = 1-fade

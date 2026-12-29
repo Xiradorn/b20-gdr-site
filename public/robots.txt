@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://b20-gdr.xiradorn.chatgpt.site/sitemap.xml

@@ -3,6 +3,7 @@ import { series, loadSeries } from './updates.js'
 import { games } from './worlds.js'
 import { progress, timecode } from './cinema.js'
 import { youtubeFrame } from './youtube-player.js'
+import { allowed, onConsentChange, openPreferences } from './consent.js'
 
 const by = selector => document.querySelector(selector)
 const formatDate = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
@@ -140,13 +141,13 @@ function createArchive(motion) {
       const focused = resume.contains(document.activeElement)
       resume.replaceChildren(name, action)
       if (focused) action.focus({preventScroll: true})
-    }
-    if (!library.open) return
+    } else resume.replaceChildren()
+    if (!library.open && allowed('progress')) return
     for (const link of rows.querySelectorAll('.episode')) {
       const point = progress(link.dataset.video)
       const marker = link.querySelector('.saved')
       marker.hidden = !point
-      if (point) marker.textContent = 'Riprendi da ' + timecode(point.at)
+      marker.textContent = point ? 'Riprendi da ' + timecode(point.at) : ''
       link.style.setProperty('--watched', point ? 100*point.at/point.duration + '%' : '0%')
     }
     if (!selection) return
@@ -234,6 +235,7 @@ function createArchive(motion) {
     updateProgress()
   }
   by('#cinema').addEventListener('close',updateProgress)
+  onConsentChange(updateProgress)
   settingSelect.addEventListener('change', () => display())
   input.addEventListener('input', () => display(true))
   tabs.forEach(tab => tab.addEventListener('click', () => {
@@ -271,17 +273,21 @@ function mountPreviews(track, motion) {
   function check() {
     stop()
     button.hidden = motion.matches || !desktop.matches
-    if (button.hidden) button.setAttribute('aria-pressed', 'false')
+    if (button.hidden || !allowed('youtube')) button.setAttribute('aria-pressed', 'false')
+    if (allowed('youtube')) button.removeAttribute('aria-haspopup')
+    else button.setAttribute('aria-haspopup','dialog')
   }
   check()
+  onConsentChange(check)
   desktop.addEventListener('change',check)
   motion.addEventListener('change',check)
   button.addEventListener('click', () => {
     stop()
+    if (!allowed('youtube')) return openPreferences()
     button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'))
   })
   function preview() {
-    if (!card || document.hidden || by('dialog[open]') || track.matches('.dragging,.settling')) return
+    if (!allowed('youtube') || !card || document.hidden || by('dialog[open]') || track.matches('.dragging,.settling')) return
     const box = shelf.getBoundingClientRect()
     const width = card.clientWidth - 26
     const height = Math.max(200, Math.round(width * 9/16))
@@ -290,6 +296,8 @@ function mountPreviews(track, motion) {
     if (width < 200 || left < 0 || left+width > box.width || box.top+top < 0 || box.top+top+height > innerHeight) return
     frame = youtubeFrame(card.dataset.preview, card.querySelector('.story-title').textContent, true)
     frame.className = 'preview-player'
+    frame.tabIndex = -1
+    frame.setAttribute('aria-hidden','true')
     Object.assign(frame.style, { top: top+'px', left: left+'px', width: width+'px', height: height+'px' })
     shelf.append(frame)
   }
@@ -430,21 +438,33 @@ export function mountGallery(motion) {
   }, { rootMargin: '0px 0px 56px' })
   watcher.observe(track)
 
-  // Keep the current cover and catalogue stable while the visitor is using
-  // a dialog, dragging the rail or reading it with keyboard focus.
-  loadSeries().then(stories => {
-    if (stories === series) return
-    function apply() {
+  let updates
+  function syncUpdates() {
+    if (!allowed('updates')) {
+      updates?.abort()
+      updates = null
+      return
+    }
+    if (updates) return
+    updates = new AbortController()
+    const { signal } = updates
+    loadSeries(fetch,signal).then(stories => {
+      if (stories !== series) apply(stories)
+    })
+    // Keep the current cover and catalogue stable while the visitor is using
+    // a dialog, dragging the rail or reading it with keyboard focus.
+    function apply(stories) {
+      if (signal.aborted || !allowed('updates')) return
       if (by('dialog[open]')) {
-        document.addEventListener('close',apply,{ capture:true, once:true })
+        document.addEventListener('close',() => apply(stories),{ capture:true, once:true, signal })
         return
       }
       if (track.matches(':active,.dragging')) {
-        setTimeout(apply, 300)
+        setTimeout(() => apply(stories),300)
         return
       }
       if (track.matches(':focus-within')) {
-        track.addEventListener('focusout',() => setTimeout(apply),{ once:true })
+        track.addEventListener('focusout',() => setTimeout(() => apply(stories)),{ once:true, signal })
         return
       }
       const current = onstage && cards[first].dataset.series
@@ -455,8 +475,9 @@ export function mountGallery(motion) {
       if (current) track.scrollLeft = Math.max(0,cards.findIndex(card => card.dataset.series === current))*step
       position()
     }
-    apply()
-  })
+  }
+  syncUpdates()
+  onConsentChange(syncUpdates)
 
   return (slug,part) => {
     if (part) return openPart(slug,part)

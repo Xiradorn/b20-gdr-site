@@ -17,12 +17,11 @@ const shades = {
   smaug:'#b4e085', valenya:'#a2d8e6', yurash:'#84cfff', john:'#c78dff',
 }
 
-export function portraitStage(section,move) {
+export function portraitStage(section,move,reduce) {
   const art = section.querySelector('.cast-art')
   const paint = art.querySelector('.cast-paint')
   const dust = art.querySelector('.cast-dust')
   const identity = section.querySelector('.cast-identity')
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)')
   let visible = false, active = false, frame = 0, touch, shown, requested
   // A small fixed pool, animated by the compositor only while on screen.
   for (let i=0;i<20;i++) {

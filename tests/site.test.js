@@ -10,6 +10,8 @@ import { resolve, sep } from 'node:path'
 const site = 'https://b20.test'
 const preview = 'http://127.0.0.1:4173'
 const root = resolve('dist')
+const consentKey = 'b20:consent:v1'
+const publicSite = 'https://b20-gdr.xiradorn.chatgpt.site/'
 const countVideos = (kind = 'all') => series.filter(s => kind === 'all' || s.type === kind).flatMap(s => s.episodes).length
 let browser
 
@@ -21,11 +23,15 @@ before(async () => {
 })
 after(() => browser?.close())
 
-async function open(t, width, height, { reduced = false, webgl = true, hasTouch = false, uploads = [], local = false, duringIntro = false } = {}) {
-  const page = await browser.newPage({
+async function open(t, width, height, {
+  reduced = false, webgl = true, hasTouch = false, uploads = [], local = false, duringIntro = false,
+  grants = [], external = [],
+} = {}) {
+  const context = await browser.newContext({
     viewport: { width, height }, hasTouch,
     reducedMotion: reduced ? 'reduce' : 'no-preference',
   })
+  const page = await context.newPage()
   const errors = []
   page.setDefaultTimeout(7500)
   page.on('pageerror', error => errors.push(error.message))
@@ -33,13 +39,23 @@ async function open(t, width, height, { reduced = false, webgl = true, hasTouch 
     if (message.type() === 'error') errors.push(message.text())
   })
   t.after(async () => {
-    await page.close()
+    await context.close()
     assert.deepEqual(errors, [])
   })
-  // Serve only the build. Video playback stays with the external provider.
-  await page.route('**/*', route => {
+  // A returning visitor has declined all optional services unless a test
+  // explicitly enables them. Use grants:null to start with untouched storage.
+  if (grants !== null) await page.addInitScript(({key,grants}) => {
+    if (window.top!==window || localStorage.getItem(key)) return
+    localStorage.setItem(key,JSON.stringify({
+      youtube:grants.includes('youtube'), progress:grants.includes('progress'),
+      updates:grants.includes('updates'), updatedAt:Date.now(),
+    }))
+  }, {key:consentKey,grants})
+  // Record requests before mocking the response, including attempts at startup.
+  await context.route('**/*', route => {
     const { origin, pathname, protocol } = new URL(route.request().url())
     if (local && protocol === 'file:') return route.continue()
+    if (origin!==site && origin!==preview && /^https?:$/.test(protocol)) external.push(route.request().url())
     if (origin === 'https://raw.githubusercontent.com') return route.fulfill({ json: uploads })
     if (origin === 'https://www.youtube.com') return route.fulfill({ contentType: 'application/javascript', body: '' })
     if (origin === 'https://www.youtube-nocookie.com') {
@@ -63,6 +79,170 @@ async function open(t, width, height, { reduced = false, webgl = true, hasTouch 
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
   return page
 }
+
+async function readDecision(page) {
+  return page.evaluate(key => JSON.parse(localStorage.getItem(key)),consentKey)
+}
+
+test('Privacy e cookie, prima visita e rifiuto non contattano servizi esterni', async t => {
+  const external = []
+  const p = await open(t,1280,800,{reduced:true,grants:null,external})
+  const banner = p.locator('#cookie-banner')
+  const settings = p.locator('#cookie-settings')
+  await banner.waitFor()
+  assert.equal(await banner.evaluate(el => getComputedStyle(el).position),'fixed')
+  assert.equal(await readDecision(p),null)
+  await banner.locator('[data-consent="settings"]').click()
+  await settings.waitFor()
+  assert.ok(await settings.evaluate(el => el.matches(':modal') && el.contains(document.activeElement)))
+  for (const name of ['youtube','progress','updates']) {
+    assert.equal(await settings.locator('input[name="'+name+'"]').isChecked(),false)
+  }
+  await p.keyboard.press('Escape')
+  await settings.waitFor({state:'hidden'})
+  assert.ok(await banner.locator('[data-consent="settings"]').evaluate(el => el === document.activeElement))
+  assert.equal(await readDecision(p),null)
+  await banner.locator('[data-consent="reject"]').click()
+  await banner.waitFor({state:'hidden'})
+  const refusal = await readDecision(p)
+  assert.deepEqual([refusal.youtube,refusal.progress,refusal.updates],[false,false,false])
+  assert.ok(Number.isFinite(refusal.updatedAt))
+  await p.reload()
+  await p.locator('.play-link').click()
+  await p.locator('#cinema .film-consent a[href*="youtube"]').waitFor()
+  assert.equal(await banner.isVisible(),false)
+  assert.equal(await p.locator('iframe').count(),0)
+  await p.keyboard.press('Escape')
+  await p.locator('.browse').click()
+  assert.equal(await p.locator('#library .episode').count(),countVideos())
+  assert.equal(await p.evaluate(() => localStorage.getItem('b20:visione:v1')),null)
+  assert.deepEqual(external,[])
+})
+
+test('Privacy, consenso selettivo dal film e revoca delle preferenze dal footer', async t => {
+  const external = []
+  const p = await open(t,1280,800,{reduced:true,grants:null,external})
+  const settings = p.locator('#cookie-settings')
+  await p.locator('#cookie-banner [data-consent="reject"]').click()
+  await p.locator('.play-link').click()
+  await p.locator('#cinema .film-preferences').click()
+  await settings.locator('input[name=youtube]').check()
+  assert.deepEqual(external,[])
+  const embed = p.waitForRequest('https://www.youtube-nocookie.com/embed/QhzJJRPX9mc?*')
+  await settings.locator('[data-consent="save"]').click()
+  assert.equal(new URL((await embed).url()).searchParams.has('enablejsapi'),false)
+  await p.locator('#cinema iframe').waitFor()
+  const allowed = await readDecision(p)
+  assert.deepEqual([allowed.youtube,allowed.progress,allowed.updates],[true,false,false])
+  await p.locator('#cinema .close').click()
+  await p.locator('#cinema iframe').waitFor({state:'detached'})
+  assert.ok(external.every(url => new URL(url).hostname==='www.youtube-nocookie.com'))
+  assert.equal(await p.evaluate(() => localStorage.getItem('b20:visione:v1')),null)
+  await p.locator('footer [data-consent="settings"]').click()
+  await settings.locator('input[name=youtube]').uncheck()
+  await settings.locator('[data-consent="save"]').click()
+  assert.equal((await readDecision(p)).youtube,false)
+  assert.equal(await p.locator('script[src*="youtube.com/iframe_api"]').count(),0)
+  external.length = 0
+  await p.locator('.play-link').click()
+  await p.locator('#cinema .film-preferences').waitFor()
+  assert.equal(await p.locator('iframe').count(),0)
+  assert.deepEqual(external,[])
+})
+
+test('Cookie, accettazione, revoca della ripresa e scadenza della scelta', async t => {
+  const external = []
+  const p = await open(t,1280,800,{reduced:true,grants:null,external})
+  const banner = p.locator('#cookie-banner')
+  const settings = p.locator('#cookie-settings')
+  const updates = p.waitForRequest('https://raw.githubusercontent.com/**/youtube.json')
+  await banner.locator('[data-consent="accept"]').click()
+  await updates
+  const accepted = await readDecision(p)
+  assert.deepEqual([accepted.youtube,accepted.progress,accepted.updates],[true,true,true])
+  assert.ok(external.every(url => new URL(url).hostname==='raw.githubusercontent.com'))
+  await p.evaluate(() => {
+    localStorage.setItem('b20:visione:v1',JSON.stringify([
+      ['QhzJJRPX9mc',{at:125,duration:900,updated:Date.now()}],
+    ]))
+  })
+  await p.reload()
+  await p.locator('.play-link').click()
+  const src = new URL(await p.locator('#cinema iframe').getAttribute('src'))
+  assert.equal(src.searchParams.get('start'),'125')
+  assert.equal(src.searchParams.get('enablejsapi'),'1')
+  await p.locator('#cinema .close').click()
+  await p.locator('footer [data-consent="settings"]').click()
+  await settings.locator('input[name=progress]').uncheck()
+  await settings.locator('[data-consent="save"]').click()
+  assert.equal(await p.evaluate(() => localStorage.getItem('b20:visione:v1')),null)
+  await p.evaluate(key => {
+    const saved = JSON.parse(localStorage.getItem(key))
+    const expired = new Date()
+    expired.setMonth(expired.getMonth()-7)
+    saved.updatedAt = expired.getTime()
+    localStorage.setItem(key,JSON.stringify(saved))
+  },consentKey)
+  external.length = 0
+  await p.reload()
+  await banner.waitFor()
+  assert.deepEqual(external,[])
+})
+
+test('Privacy e SEO, pagina dedicata raggiungibile, URL canonici e preferenze condivise', async t => {
+  const external = []
+  const p = await open(t,390,844,{reduced:true,grants:null,external})
+  async function checkMetadata(url) {
+    assert.equal(await p.locator('link[rel=canonical]').getAttribute('href'),url)
+    assert.equal(await p.locator('meta[property="og:url"]').getAttribute('content'),url)
+    assert.ok(await p.locator('meta[property="og:title"]').getAttribute('content'))
+    assert.ok(await p.locator('meta[name=description]').getAttribute('content'))
+    assert.equal(await p.locator('h1').count(),1)
+  }
+  await checkMetadata(publicSite)
+  const homeTitle = await p.title()
+  await p.locator('#cookie-banner [data-consent="reject"]').click()
+  const link = p.locator('footer a[href$="privacy.html"]')
+  assert.ok(await link.isVisible())
+  await p.goto(await link.evaluate(el => el.href))
+  await checkMetadata(publicSite+'privacy.html')
+  assert.notEqual(await p.title(),homeTitle)
+  assert.match(await p.locator('h1').innerText(),/privacy/i)
+  assert.equal(await p.evaluate(() => document.documentElement.scrollWidth),390)
+  assert.equal(await p.locator('#cookie-banner').isVisible(),false)
+  await p.locator('main [data-consent="settings"],footer [data-consent="settings"]').first().click()
+  const settings = p.locator('#cookie-settings')
+  await settings.locator('input[name=youtube]').check()
+  await settings.locator('[data-consent="save"]').click()
+  assert.deepEqual(external,[])
+  await p.goto(site)
+  await p.locator('.play-link').click()
+  await p.locator('#cinema iframe').waitFor()
+})
+
+test('La X rifiuta i servizi e una revoca da un’altra scheda ferma anche il video aperto', async t => {
+  const external = []
+  const p = await open(t,390,844,{reduced:true,grants:null,external})
+  await p.locator('#cookie-banner [data-consent="close"]').click()
+  const denied = await readDecision(p)
+  assert.deepEqual([denied.youtube,denied.progress,denied.updates],[false,false,false])
+  await p.locator('.play-link').click()
+  await p.locator('#cinema .film-preferences').waitFor()
+  assert.deepEqual(external,[])
+  const policy = await p.context().newPage()
+  await policy.goto(site + '/privacy.html')
+  const manage = policy.locator('.privacy-hero [data-consent="settings"]')
+  await manage.click()
+  await policy.locator('input[name=youtube]').check()
+  await policy.locator('[data-consent="save"]').click()
+  await p.locator('#cinema iframe').waitFor()
+  await manage.click()
+  await policy.locator('[data-consent="necessary"]').click()
+  await p.locator('#cinema .film-preferences').waitFor()
+  assert.equal(await p.locator('iframe').count(),0)
+  assert.equal((await readDecision(p)).youtube,false)
+  await policy.close()
+})
 
 test('La hero adatta il cielo in due passaggi senza ridimensionare la scena', async t => {
   const page = await open(t, 390, 844, {duringIntro:true, hasTouch:true})
@@ -161,7 +341,7 @@ test('Il prologo rispetta la riduzione del movimento e i link ai capitoli', asyn
 })
 
 test('Il portale segue lo scorrimento. Il film si chiude con Esc', async t => {
-  const p = await open(t, 1366, 768)
+  const p = await open(t, 1366, 768, { grants:['youtube'] })
   const film = p.locator('.play-link')
   await film.click()
   assert.match(await p.locator('iframe').getAttribute('src'), /youtube-nocookie\.com\/embed\/QhzJJRPX9mc/)
@@ -180,7 +360,7 @@ test('Il portale segue lo scorrimento. Il film si chiude con Esc', async t => {
 })
 
 test('Dal file locale il film resta nella modale e il lettore riceve il referente HTTP', async t => {
-  const page = await open(t, 390, 844, { local:true, reduced:true, hasTouch:true })
+  const page = await open(t, 390, 844, { local:true, reduced:true, hasTouch:true, grants:['youtube'] })
   const film = page.locator('#film .button')
   assert.equal(page.frames().length, 1)
   const embed = page.waitForRequest('https://www.youtube-nocookie.com/embed/QhzJJRPX9mc?*')
@@ -204,7 +384,7 @@ test('Dal file locale il film resta nella modale e il lettore riceve il referent
 })
 
 test('Anteprima locale spenta, riprova e chiusura prima del caricamento', async t => {
-  const page = await open(t, 1366, 768, { local:true, reduced:true })
+  const page = await open(t, 1366, 768, { local:true, reduced:true, grants:['youtube'] })
   const address = preview + '/b20-player.html'
   await page.route(address, route => route.fulfill({ contentType:'text/html', body:'' }))
   await page.locator('.play-link').click()
@@ -428,7 +608,7 @@ test('L’archivio anima i risultati visibili mantenendo le posizioni dei filtri
 })
 
 test('Menu mobile, raccolte e copertine singole con movimento ridotto', async t => {
-  const p = await open(t, 390, 844, { reduced: true })
+  const p = await open(t, 390, 844, { reduced: true, grants:['youtube'] })
   assert.equal(await p.locator('#embers').isVisible(), false)
   await p.locator('.menu').click()
   await p.locator('nav a[href="#giocate"]').click()
@@ -512,7 +692,7 @@ test('Un passo di rotellina attraversa il portale con più fotogrammi e senza sp
 })
 
 test('Archivio completo, filtri, ricerca, ordinamento e ritorno dal lettore', async t => {
-  const p = await open(t, 1366, 768, { reduced: true })
+  const p = await open(t, 1366, 768, { reduced: true, grants:['youtube'] })
   await p.locator('.browse').click()
   const rows = p.locator('.episode')
   const ids = series.flatMap(story => story.episodes.map(episode => episode.id))
@@ -870,7 +1050,7 @@ for (const webgl of [true,false]) {
 }
 
 test('Film quasi a tutto schermo, anche in orizzontale, dalla taverna e dalla locandina', async t => {
-  const p = await open(t, 390, 844, { reduced: true, hasTouch: true })
+  const p = await open(t, 390, 844, { reduced: true, hasTouch: true, grants:['youtube'] })
   const portraits = p.locator('.inn-portrait')
   await portraits.last().tap()
   const profile = p.locator('.inn-bio[aria-hidden=false]')
@@ -1102,7 +1282,7 @@ test('Special su telefono, due hero indipendenti e ritorno al PG scelto con movi
 
 test('Un nuovo mondo dal feed, ricerca sicura, filtro e protezione dai duplicati', async t => {
   const fresh = { id: 'B20Test1234', title: 'Dishonored | Sessione 1 – <img src=x> ⚔', date: '2027-01-03' }
-  const p = await open(t, 390, 844, { reduced:true, uploads:[
+  const p = await open(t, 390, 844, { reduced:true, grants:['updates','youtube'], uploads:[
     fresh, fresh,
     { ...fresh, id: '5ObOwvuTau4', title:'Video rimosso' },
     { ...fresh, id: 'B20Test5678', title:'Retro Gaming | Parte 1' },
@@ -1123,7 +1303,7 @@ test('Un nuovo mondo dal feed, ricerca sicura, filtro e protezione dai duplicati
 })
 
 test('Ripresa locale, ritorno agli episodi, riavvio e indisponibilità del player', async t => {
-  const p = await open(t, 1280, 800, { reduced:true })
+  const p = await open(t, 1280, 800, { reduced:true, grants:['youtube','progress'] })
   await p.evaluate(() => {
     window.YT = { Player: class {
       constructor(frame, { events }) {
@@ -1161,7 +1341,8 @@ test('Ripresa locale, ritorno agli episodi, riavvio e indisponibilità del playe
 })
 
 test('Anteprima desktop su consenso, una per volta, sospesa aprendo la galleria', async t => {
-  const p = await open(t, 1366, 860)
+  const external = []
+  const p = await open(t, 1366, 860, { external })
   await p.evaluate(() => document.querySelector('#giocate').scrollIntoView({behavior:'instant'}))
   // Wait for the intersection observer to start the deal before measuring the card.
   const card = p.locator('.cover.onstage').first()
@@ -1169,6 +1350,15 @@ test('Anteprima desktop su consenso, una per volta, sospesa aprendo la galleria'
   const box = await card.boundingBox()
   await p.mouse.move(box.x + 80, box.y + 250)
   assert.equal(await p.locator('iframe').count(), 0)
+  await p.locator('.previews').click()
+  const settings = p.locator('#cookie-settings')
+  await settings.waitFor()
+  assert.equal(await p.locator('.previews').getAttribute('aria-pressed'),'false')
+  assert.deepEqual(external,[])
+  await settings.locator('input[name=youtube]').check()
+  await settings.locator('[data-consent="save"]').click()
+  assert.equal(await p.locator('.previews').getAttribute('aria-pressed'),'false')
+  assert.deepEqual(external,[])
   await p.locator('.previews').click()
   await p.mouse.move(box.x + 80, box.y + 250)
   await p.locator('.preview-player').waitFor()

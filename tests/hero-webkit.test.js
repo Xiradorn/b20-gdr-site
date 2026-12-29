@@ -8,11 +8,12 @@ import { cast, parties } from '../src/season.js'
 const skip = !existsSync(webkit.executablePath()) && 'Per provare WebKit esegui npx playwright install webkit'
 
 const portrait = { width: 390, height: 844 }
-async function mobilePage(t, fragment = '') {
+async function mobilePage(t, fragment = '', { firstVisit = false, reduced = false, external = [] } = {}) {
   const browser = await webkit.launch()
   t.after(() => browser.close())
   const page = await browser.newPage({
-    viewport: portrait, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'no-preference',
+    viewport: portrait, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
+    reducedMotion: reduced ? 'reduce' : 'no-preference',
   })
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
@@ -20,7 +21,14 @@ async function mobilePage(t, fragment = '') {
     if (message.type() === 'error') errors.push(message.text())
   })
   page.setDefaultTimeout(12000)
+  if (!firstVisit) await page.addInitScript(() => {
+    if (window.top!==window || localStorage.getItem('b20:consent:v1')) return
+    localStorage.setItem('b20:consent:v1',JSON.stringify({
+      youtube:false,progress:false,updates:false,updatedAt:Date.now(),
+    }))
+  })
   await page.route(/^https?:/, route => {
+    external.push(route.request().url())
     if (new URL(route.request().url()).origin === 'https://raw.githubusercontent.com') {
       return route.fulfill({ json: [], headers: { 'Access-Control-Allow-Origin': '*' } })
     }
@@ -30,6 +38,41 @@ async function mobilePage(t, fragment = '') {
   t.after(() => assert.deepEqual(errors, []))
   return page
 }
+
+test('WebKit mobile, banner e preferenze sono utilizzabili al tocco con movimento ridotto', { skip }, async t => {
+  const external = []
+  const page = await mobilePage(t,'',{firstVisit:true,reduced:true,external})
+  const banner = page.locator('#cookie-banner')
+  const preferences = page.locator('#cookie-settings')
+  await page.locator('#prologue').waitFor({state:'detached'})
+  await banner.waitFor()
+  const fits = el => {
+    const box = el.getBoundingClientRect()
+    return box.left >= -1 && box.top >= -1 && box.right <= innerWidth+1 && box.bottom <= innerHeight+1 &&
+      el.scrollWidth <= el.clientWidth+1
+  }
+  for (const viewport of [portrait,{width:320,height:568},{width:844,height:390}]) {
+    await page.setViewportSize(viewport)
+    await page.waitForFunction(width => innerWidth===width,viewport.width)
+    assert.ok(await banner.evaluate(fits))
+    assert.equal(await banner.evaluate(el => el.getAnimations({subtree:true})
+      .some(a => a.playState==='running' && a.effect.getTiming().duration > 1)),false)
+    await banner.locator('[data-consent="settings"]').tap()
+    await preferences.waitFor()
+    assert.ok(await preferences.evaluate(fits))
+    await page.keyboard.press('Escape')
+    await preferences.waitFor({state:'hidden'})
+  }
+  await banner.locator('[data-consent="reject"]').tap()
+  await banner.waitFor({state:'hidden'})
+  await page.setViewportSize(portrait)
+  await page.locator('footer [data-consent="settings"]').tap()
+  await preferences.waitFor()
+  assert.equal(await preferences.locator('input[name=youtube]').isChecked(),false)
+  await preferences.locator('[data-consent="save"]').tap()
+  await preferences.waitFor({state:'hidden'})
+  assert.deepEqual(external,[])
+})
 
 test('WebKit mobile, la hero riparte dopo rotazione, movimento ridotto e ritorno dalla taverna', { skip }, async t => {
   const page = await mobilePage(t)

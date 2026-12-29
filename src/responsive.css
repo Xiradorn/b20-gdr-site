@@ -40,7 +40,14 @@
   .menu[aria-expanded=true] span:last-child { transform: translateY(-4.25px) rotate(-45deg) }
   .masthead.open { background: #070d0e }
   nav { position: absolute; inset: 100% 0 auto; max-height: calc(100dvh - 78px); overflow-y: auto; justify-content: start; display: none; flex-direction: column; gap: 6px; background: #070d0efc; border-bottom: 1px solid var(--line); padding: 18px 0 32px; box-shadow: 0 35px 75px #03060773 }
-  .open nav { display: flex; animation: emerge .35s var(--ease) both }
+  .masthead.open nav {
+    display: flex;
+    animation: emerge .35s var(--ease) both;
+    overscroll-behavior: contain;
+    scroll-padding-block: 10px;
+    max-height: max(66px, calc(100dvh - 100% - var(--consent-height, 0px)));
+  }
+  .open nav:focus-within, .open nav:focus-within a { animation: none }
   nav a { min-width: 66%; text-align: center; padding-block: 18px }
   .chapter h2 { font-size: 56px }
   .lead p { font-size: 15px }
@@ -87,9 +94,7 @@
   .footline { inset: auto var(--edge) 18px }
   .scroll-hint { font-size: 0; gap: 0; transform: none; width: 44px; justify-content: center; min-height: 44px }
   .scroll-hint svg { width: 26px; height: 22px }
-  .counter { font-size: 14px; gap: 10px }
-  .counter i { width: 44px }
-  .counter span { font-size: 18px }
+  .motion-toggle:not([hidden]) { gap: 7px; font-size: .6875rem }
   .socials { gap: 3px }
   .socials a { width: 28px }
   .socials svg, .socials a:nth-child(2) svg { width: 16px; height: 16px }
@@ -138,6 +143,8 @@
   .footline { bottom: 8px }
 }
 @media (max-height: 580px) and (orientation: landscape) {
+  .masthead.open nav { padding-block: 8px; scroll-padding-block: 0 }
+  .masthead.open nav a { min-height: 44px; padding-block: 12px }
   .lead { text-align: left; width: 65%; margin: 0 auto 0 6vw; padding: 0 }
   .lead h1 { font-size: min(8.7vw,66px); margin: 14px 0 0 }
   .lead h1 > span, .lead h1 em { margin-inline: 0; padding: 0 }
@@ -155,4 +162,24 @@
   *, *::before, *::after { animation: none !important; transition: none !important }
   #community { scroll-margin-top: 0 }
   .hero-plane, .lead { will-change: auto }
+}
+/* The visitor can also request a static version without editing OS settings. */
+:root.reduce-motion { scroll-behavior: auto }
+.reduce-motion *, .reduce-motion *::before, .reduce-motion *::after {
+  animation: none !important;
+  transition: none !important;
+}
+.reduce-motion #community { scroll-margin-top: 0 }
+.reduce-motion :is(.threshold,.armillary,#embers,.lantern,.voyage,.palm-star,.cast-glint,.cast-dust) { display: none }
+.reduce-motion :is(.hero-plane,.lead) { will-change: auto }
+.reduce-motion :is(.button:hover,.button:active,.text-link:hover svg,.socials a:hover) { transform: none }
+
+@media (forced-colors: active) {
+  h1 em, h1 em .ink, .brand-name { -webkit-text-fill-color: currentColor }
+  .button, .motion-toggle, .menu { border: 1px solid ButtonText; clip-path: none }
+  .menu span { background: ButtonText }
+  .motion-toggle[aria-pressed=true], #navigation a[aria-current] { text-decoration: underline }
+  .motion-toggle::before { content: none }
+  .motion-toggle[aria-pressed=true]::before { content: '✓'; border: 0; width: auto }
+  :focus-visible { outline-color: Highlight }
 }

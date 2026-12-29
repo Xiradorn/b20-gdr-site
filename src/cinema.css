@@ -43,6 +43,28 @@
 .film-poster .sheet-origini { display: none }
 .film-poster::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(transparent 35%,#040c0feb 98%) }
 .film-poster p { text-shadow: 0 1px 5px #000; font-size: clamp(14px,1vw,18px) }
+.film-consent {
+  justify-content:flex-start;
+  gap:14px;
+  overflow:auto;
+  overscroll-behavior:contain;
+  padding:22px 18px clamp(24px,8vh,100px);
+}
+.film-consent::after {background:linear-gradient(#050c1080,#040c0fe6 70%,#040c0f)}
+.film-consent p {
+  margin-top:auto;
+  max-width:49ch;
+  font-size:clamp(16px,1.3vw,21px);
+  color:var(--ivory);
+}
+.film-consent .button {
+  flex:none;
+  width:min(100%,290px);
+  min-height:48px;
+  padding:12px;
+  font-size:13px;
+}
+.film-consent .button svg {rotate:-45deg}
 body:has(dialog[open]) main :is(.grimoire,.orbit,.inn-gallery,.feature) *,
 body:has(dialog[open]) main :is(.orbit,.grimoire)::before { animation-play-state: paused }
 
@@ -52,7 +74,7 @@ body:has(dialog[open]) main :is(.orbit,.grimoire)::before { animation-play-state
 .previews::before { content: ''; display: inline-block; vertical-align: middle; width: 10px; height: 10px; border: 1px solid var(--gold); border-radius: 50%; margin-right: 8px }
 .previews[aria-pressed=true]::before { background: var(--gold); box-shadow: 0 0 10px #f7c47266 }
 .bookshelf { position: relative }
-.preview-player { position: absolute; z-index: 3; border: none; background: black }
+.preview-player { position: absolute; z-index: 3; border: none; background: black; pointer-events: none }
 :is(.story-title,.episode-info,.continue,.campaign p,#library-title) { overflow-wrap: anywhere }
 .cover .story-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden }
 .continue:not([hidden]) { display: flex; justify-content: space-between; gap: 16px; align-items: center; flex-wrap: wrap; margin-top: 28px; padding: 22px 0; border-block: 1px solid var(--line) }

@@ -64,9 +64,12 @@ function mountPanorama(section, motion, onSelection) {
   const count = section.querySelector('.world-number b')
   const status = section.querySelector('.world-status')
   const climate = mountClimate(rail,motion)
-  const scenes = games.map(game => {
+  const scenes = games.map((game,index) => {
     const scene = document.createElement('div')
     scene.className = 'world-scene scene-' + game.id
+    scene.setAttribute('role','group')
+    scene.setAttribute('aria-roledescription','diapositiva')
+    scene.setAttribute('aria-label',(index+1)+' di '+games.length)
     scene.style.setProperty('--tone',game.color)
     const title = game.id === 'dnd' ? 'Dungeons <em>&amp; Dragons</em>'
       : game.id === 'cyberpunk' ? 'Cyberpunk <em>RED</em>' : game.name

@@ -35,7 +35,7 @@ function portrait({ name }, index) {
 
 function profile({ name, role, line, adventure, slug }, index) {
   return `
-    <div class="inn-bio" aria-hidden="${index !== 0}">
+    <div class="inn-bio" aria-hidden="${index !== 0}"${index === 0 ? '' : ' inert'}>
       <h3>${name} <span>Regia e montaggio</span></h3>
       <p>${role}</p>
       <blockquote>«${line}»<cite>Da ${adventure}</cite></blockquote>
@@ -87,17 +87,27 @@ export function mountTavernRoom(motion, openStory) {
   function choose(index) {
     portraits.forEach((portrait, i) => {
       portrait.setAttribute('aria-pressed', i === index)
+      bios[i].inert = i !== index
       bios[i].setAttribute('aria-hidden', i !== index)
     })
   }
   portraits.forEach((portrait, index) => {
     portrait.addEventListener('click', () => choose(index))
+    portrait.addEventListener('focus', () => {
+      if (!portrait.matches(':focus-visible')) return
+      // On very short screens, keep the name at the foot of the portrait visible.
+      const { scrollPaddingTop, scrollPaddingBottom } = getComputedStyle(document.documentElement)
+      if (portrait.offsetHeight > innerHeight - parseFloat(scrollPaddingTop) - parseFloat(scrollPaddingBottom)) {
+        portrait.scrollIntoView({ block: 'end', behavior: 'instant' })
+      }
+    })
     portrait.addEventListener('keydown', event => {
-      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+      if (event.altKey || event.ctrlKey || event.metaKey) return
+      const keys = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: portraits.length - 1 }
+      if (!Object.hasOwn(keys, event.key)) return
       event.preventDefault()
-      const step = event.key === 'ArrowLeft' ? -1 : 1
-      const next = (index + step + portraits.length) % portraits.length
-      portraits[next].focus({ preventScroll: true })
+      const next = (keys[event.key] + portraits.length) % portraits.length
+      portraits[next].focus()
       choose(next)
     })
   })

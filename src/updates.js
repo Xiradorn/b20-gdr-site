@@ -96,10 +96,15 @@ export const series = mergeSeries(curated, bundled)
 
 // A previously built site (including file://) can discover new uploads. The
 // bundle remains usable if GitHub is unreachable or returns an older snapshot.
-export async function loadSeries(request = fetch) {
+export async function loadSeries(request = fetch, signal) {
+  if (signal?.aborted) return series
+  const controller = new AbortController()
+  const cancel = () => controller.abort()
+  signal?.addEventListener('abort',cancel,{once:true})
+  const timeout = setTimeout(cancel,3500)
   try {
     const response = await request(source, {
-      credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(3500),
+      credentials: 'omit', referrerPolicy: 'no-referrer', signal: controller.signal,
     })
     if (!response.ok || Number(response.headers.get('content-length')) > 1_000_000) return series
     const text = await response.text()
@@ -110,5 +115,8 @@ export async function loadSeries(request = fetch) {
     return JSON.stringify(next) === JSON.stringify(series) ? series : next
   } catch {
     return series
+  } finally {
+    clearTimeout(timeout)
+    signal?.removeEventListener('abort',cancel)
   }
 }
