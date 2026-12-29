@@ -91,6 +91,8 @@ La selezione di partenza comprende 40 giocate, cinque gameplay e un film, per un
 
 In “Le giocate”, dopo il film, `#personaggi` raccoglie 35 ritratti delle otto avventure di D&D. Scegli un’avventura e sfoglia i PG con le miniature, le frecce o un gesto laterale sul ritratto. Da tastiera, una volta raggiunte le miniature con Tab, usa le frecce oppure Home e Fine. “Guarda gli episodi” apre le puntate del gruppo scelto. Le due parti della Forgia di Mefisto hanno gruppi e puntate separati.
 
+Il pulsante con il titolo dell’avventura apre un indice illustrato. Usa le frecce su e giù o digita le prime lettere del titolo. Invio conferma la scelta ed Esc chiude l’indice lasciando invariato il personaggio. Su schermi bassi si può scorrere l’elenco anche con un dito.
+
 Il file [src/season.js](src/season.js) raccoglie i nomi, i profili, i ritratti e le formazioni. Ogni avventura usa lo stesso identificativo del [catalogo](src/catalog.js). Per ciascun ritratto, `hero` indica il dipinto alla risoluzione di origine e `thumb` la miniatura da 240 pixel. Il sito carica il dipinto del personaggio selezionato e usa le miniature per la fila dei comandi. L’anteprima locale incorpora tutti i file.
 
 Subito sotto i PG, `#special` presenta Orim, Cuorescuro e Il Gatto in una seconda galleria a tutta larghezza, con un collegamento al film. Puoi scorrere tra le due gallerie o usare i collegamenti “Special” e “Personaggi”. Le selezioni sono indipendenti e restano memorizzate per ogni avventura finché resti nella pagina.

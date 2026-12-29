@@ -22,7 +22,7 @@ function setting(story) {
   return gameFor(story)?.name || (story.type === 'gameplay' ? story.title : story.type === 'film' ? 'Film di B20' : 'Altri titoli')
 }
 
-function art(story) {
+export function coverArt(story) {
   const portrait = story.auto ? gameFor(story)?.portrait || 'sheet-radici' : 'sheet-' + (prints[story.slug] || story.slug)
   return '<span aria-hidden="true" class="art-set ' + portrait + '"></span>'
 }
@@ -70,7 +70,7 @@ function makeCover(story, open) {
   const cta = single ? { gdr: 'Rivedi la giocata', gameplay: 'Guarda il gameplay', film: 'Guarda il film', other: 'Guarda il video' }[story.type]
     : 'Scegli fra ' + story.episodes.length + ' video'
   // Markup is static. Insert titles from the channel exclusively as text.
-  card.innerHTML = art(story) + `
+  card.innerHTML = coverArt(story) + `
     <span class="story">
       <span class="eyebrow"></span>
       <span class="story-title"></span>
@@ -176,7 +176,7 @@ function createArchive(motion) {
       const link = videoLink(episode,story)
       link.className = 'episode'
       link.innerHTML = `
-        <span class="still">${art(story)}${play}</span>
+        <span class="still">${coverArt(story)}${play}</span>
         <span class="episode-info">
           <strong></strong>
           <span class="subtitle"></span>
@@ -219,7 +219,7 @@ function createArchive(motion) {
     by('#library-title').textContent = story?.title ?? 'Tutti i video'
     library.querySelector('.eyebrow').textContent = story?.tag ?? 'Archivio B20'
     if (story) {
-      campaign.innerHTML = art(story) + '<div><p></p><div class="campaign-start"></div></div>'
+      campaign.innerHTML = coverArt(story) + '<div><p></p><div class="campaign-start"></div></div>'
       campaign.querySelector('p').textContent = story.intro
     }
     display()

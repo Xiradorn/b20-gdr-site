@@ -110,8 +110,8 @@
 }
 .cast-dust i:nth-child(3n) { width:1px; height:5px }
 .cast-bar,.cast-dock,.cast-copy { position:relative;pointer-events:none;min-width:0 }
-.cast :is(button,a,label,select) { pointer-events:auto }
-.cast-bar,.cast-book,.cast-dock,.cast-roster,.cast-arrows {display:flex;align-items:center}
+.cast :is(button,a) { pointer-events:auto }
+.cast-bar,.cast-dock,.cast-roster,.cast-arrows {display:flex;align-items:center}
 .cast-bar {gap:clamp(24px,2.4vw,48px)}
 .cast-heading,.cast-jump {
   position:relative;
@@ -140,42 +140,6 @@
   transform:rotate(45deg);
   box-shadow:0 0 12px #fff3bd;
 }
-.cast-book {
-  margin-left:auto;
-  position:relative;
-  background:#080e10da;
-  box-shadow:inset 0 0 0 1px #e7c1817a;
-  color:var(--gold);
-}
-.cast-book svg { position:absolute; left:16px; height:21px;width:21px;fill:none;pointer-events:none }
-.cast-adventure {display:none}
-.cast-book::after {
-  content:'';
-  position:absolute;
-  right:18px;
-  width:8px;
-  height:8px;
-  border:solid currentColor;
-  border-width:0 1px 1px 0;
-  transform:translateY(-2px) rotate(45deg);
-  pointer-events:none;
-}
-.cast-select {
-  display:block;
-  appearance:none;
-  -webkit-appearance:none;
-  max-width:100%;
-  min-height:48px;
-  padding:10px 43px 10px 50px;
-  background:transparent;
-  color:var(--ivory);
-  border:0;
-  border-radius:0;
-  font:600 clamp(19px,1.45vw,26px)/1.2 var(--serif);
-  cursor:pointer;
-  text-overflow:ellipsis;
-}
-.cast-select option { color:var(--ivory);background:#10191a;font:16px Manrope,sans-serif }
 .cast-copy { align-self:center; padding:46px 0; max-width:53vw; width:max-content }
 .cast-identity .eyebrow {color:var(--gold);font-size:clamp(10px,.82vw,16px);letter-spacing:.21em;gap:16px}
 .cast-role {white-space:nowrap}
@@ -268,9 +232,6 @@
   .cast {min-height:max(380px,100svh - var(--nav-offset));padding:10px 5vw 18px}
   .cast-bar {gap:16px}
   .cast-heading,.cast-jump {font-size:10px;letter-spacing:.1em;min-height:40px}
-  .cast-book {max-width:45vw}
-  .cast-book svg {width:15px;left:10px}
-  .cast-select {min-height:40px;padding:6px 38px 6px 34px;font-size:16px}
   .cast-copy {padding:16px 0;max-width:49vw}
   .cast-name,.cast-name.long {font-size:min(6.6vw,50px);margin-top:12px;line-height:.96}
   .cast-name em {display:inline}
@@ -296,23 +257,6 @@
   .cast-bar {gap:16px}
   .cast-heading,.cast-jump {font-size:10px;letter-spacing:.085em;min-height:40px;gap:4px}
   .cast-heading svg,.cast-jump svg {height:12px;width:12px}
-  .cast-book {background:none;box-shadow:none;flex:1;max-width:235px;min-width:0;min-height:44px}
-  .cast-book svg {display:none}
-  .cast-book::after {right:2px;height:6px;width:6px}
-  /* A native select clips long titles in mobile WebKit. Allow two lines
-     under the same full-size native hit target. */
-  .cast-adventure {
-    display:block;
-    width:100%;
-    text-align:right;
-    text-wrap:balance;
-    color:var(--ivory);
-    padding-right:16px;
-    font:600 clamp(14px,4.2vw,19px)/1.08 var(--serif);
-    text-shadow:0 1px 6px #000;
-  }
-  .cast-select {position:absolute;inset:0;width:100%;height:100%;min-height:44px;padding:0;font-size:16px;opacity:0}
-  .cast-book:has(:focus-visible) {outline:2px solid var(--gold);outline-offset:3px}
   .cast-copy { align-self:end;width:100%;max-width:none;padding: min(33svh,70vw) 0 24px }
   .cast-identity .eyebrow {font-size:9px;letter-spacing:.135em;gap:10px}
   .cast-identity .flourish {width:30px}

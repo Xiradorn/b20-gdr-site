@@ -1,0 +1,181 @@
+.cast-select {
+  position:relative;
+  isolation:isolate;
+  display:flex;
+  align-items:center;
+  gap:15px;
+  margin-left:auto;
+  width:clamp(335px,25.5vw,456px);
+  min-width:0;
+  min-height:62px;
+  padding:10px 18px;
+  text-align:left;
+  color:var(--gold);
+  filter:drop-shadow(0 5px 12px #02060770);
+}
+.cast-select::before,.cast-select::after {
+  content:'';
+  position:absolute;
+  inset:0;
+  clip-path:var(--cut);
+  z-index:-1;
+  background:linear-gradient(115deg,#ddbc83,#806945 37%,#64543b 72%,#ccaa6e);
+}
+.cast-select::after {
+  inset:1px;
+  background:radial-gradient(ellipse at 12% -25%,#ae843337,transparent 70%),#0a1114;
+}
+.cast-select:is(:hover,[aria-expanded=true])::before {background:var(--gold)}
+.cast-select:focus-visible {outline:none;filter:drop-shadow(0 0 6px #ffcf7880)}
+.cast-select:focus-visible::before {background:#fff0c0;inset:-2px}
+@media (forced-colors:active) {
+  .cast-select:focus-visible {outline:2px solid ButtonText;outline-offset:3px}
+}
+.cast-tome {width:30px;height:30px}
+.cast-caption {display:grid;gap:3px;min-width:0}
+#cast-label {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  font:700 9px/1.2 Manrope,sans-serif;
+  text-transform:uppercase;
+  letter-spacing:.2em;
+}
+#cast-label::after {content:'';height:1px;width:42px;background:linear-gradient(90deg,#c59d5a99,transparent)}
+.cast-adventure {font:600 clamp(20px,1.48vw,26px)/1.1 var(--serif);color:var(--ivory)}
+.cast-chevron {margin-left:auto;width:17px;height:17px}
+.cast-select[aria-expanded=true] .cast-chevron {rotate:180deg}
+
+.adventure-panel {
+  position:fixed;
+  z-index:12;
+  display:flex;
+  flex-direction:column;
+  width:min(clamp(368px,28vw,460px),100vw - 24px);
+  padding:9px;
+  color:var(--ivory);
+  background:linear-gradient(125deg,#162021,#090f12 54%,#121a1c);
+  border:1px solid #c09d68;
+  outline:1px solid #bf955144;
+  outline-offset:-5px;
+  box-shadow:0 12px 50px #010507c9,0 2px 6px #0008;
+  transform-origin:top right;
+}
+.adventure-panel[hidden] {display:none}
+.adventure-panel.above {transform-origin:bottom right}
+.adventure-panel::before,.adventure-panel::after {
+  content:'';
+  position:absolute;
+  top:-4px;
+  left:calc(50% - 3px);
+  width:6px;height:6px;
+  rotate:45deg;
+  background:#f6d598;
+  box-shadow:0 0 0 3px #0e1618,0 0 0 4px #b08a50;
+  pointer-events:none;
+}
+.adventure-panel::after {top:auto;bottom:-4px}
+#cast-adventures {
+  position:relative;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:#bc9556 #111a1d;
+  touch-action:pan-y pinch-zoom;
+}
+#cast-adventures [role=option] {
+  position:relative;
+  isolation:isolate;
+  display:grid;
+  grid-template-columns:42px 1fr 22px;
+  align-items:center;
+  gap:10px;
+  min-height:clamp(44px,6svh,59px);
+  padding:6px 12px 6px 6px;
+  font:600 clamp(19px,1.37vw,24px)/1.18 var(--serif);
+  cursor:pointer;
+  color:#eee9de;
+  text-shadow:0 1px 5px #000;
+  user-select:none;
+  -webkit-user-select:none;
+  -webkit-tap-highlight-color:transparent;
+}
+#cast-adventures [role=option]+[role=option] {border-top:1px solid #d9b67725}
+#cast-adventures .art-set {
+  left:auto;
+  width:36%;
+  z-index:-1;
+  opacity:.72;
+  mask-image:linear-gradient(90deg,transparent 11%,#0003 34%,#000 85%);
+}
+/* The gallery uses tall triptychs. Frame a landscape detail from each
+   cover and distinguish the two parts of the Forge by the fire and sword. */
+#cast-adventures .art-set::before {top:0;left:62%;translate:-50% -9%}
+#cast-adventures .sheet-terre:not(.crop-0)::before {translate:-50% -4%}
+#cast-adventures .sheet-misteri::before {left:56%}
+#cast-adventures .sheet-abisso.crop-0::before {left:54%;translate:-50% -12%}
+#cast-adventures [data-part="2"] .art-set::before {translate:-50% -56%}
+.adventure-number {
+  font:700 12px/1.3 Cinzel,serif;
+  text-align:center;
+  color:#ccaf7e;
+  border-right:1px solid #b992555c;
+  padding-right:7px;
+}
+#cast-adventures [aria-selected=true] {
+  color:#ffda94;
+  background:linear-gradient(90deg,#9a682043,transparent);
+  box-shadow:inset 2px 0 #f6d398;
+}
+#cast-adventures [aria-selected=true]::after {
+  content:'';
+  width:17px;height:17px;
+  justify-self:center;
+  background:#ffe0a2;
+  clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);
+}
+#cast-adventures [aria-selected=true] .art-set::after {
+  content:'';
+  position:absolute;
+  inset:0;
+  background:radial-gradient(circle at calc(100% - var(--star-inset,23px)) 50%,#080f14dc,transparent 22px);
+}
+#cast-adventures .pointed {
+  color:#ffe4b2;
+  background:linear-gradient(90deg,#8c602d73,#ae7a2c39 64%,#ad812e09);
+  outline:1px solid #e6bf765e;
+  outline-offset:-1px;
+}
+#cast-adventures .pointed .adventure-number {color:#ffe0a6}
+#cast-adventures .pointed .art-set {opacity:.85}
+
+@media (min-width:560px) and (max-height:500px) {
+  .cast-select {width:272px;min-height:44px;padding:7px 12px;gap:10px}
+  .cast-tome {width:22px;height:22px}
+  #cast-label {display:none}
+  .cast-adventure {font-size:17px}
+}
+@media (max-width:559px), (max-width:760px) and (min-height:501px) {
+  .cast-select {flex:1;max-width:250px;min-height:46px;padding:6px 10px 6px 12px;gap:7px}
+  #cast-label {display:none}
+  .cast-tome {width:20px;height:20px}
+  .cast-chevron {width:14px;height:14px}
+  .cast-adventure {font-size:clamp(15px,4.2vw,19px);text-wrap:balance}
+}
+@media (max-width:439px) {
+  .cast-tome {display:none}
+  .adventure-panel {width:calc(100vw - 28px);--star-inset:16px}
+  #cast-adventures [role=option] {font-size:18px;gap:7px;grid-template-columns:34px 1fr 16px;padding-right:8px}
+  .adventure-number {font-size:11px}
+}
+@media (max-width:370px) {
+  .cast-select {padding:6px 8px;gap:3px}
+  .cast-adventure {font-size:14px}
+  #cast-adventures [role=option] {font-size:17px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .cast-chevron {transition:rotate .35s var(--ease)}
+  .adventure-panel:not([hidden]) {animation:open-index .28s var(--ease) backwards}
+  #cast-adventures .art-set {transition:opacity .25s}
+  @keyframes open-index {from {opacity:0;transform:scale(.975) translateY(-4px)}}
+}

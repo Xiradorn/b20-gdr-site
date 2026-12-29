@@ -2,6 +2,7 @@ import './cast.css'
 import { series } from './catalog.js'
 import { cast, parties, portraits, specials } from './season.js'
 import { portraitStage } from './portrait-stage.js'
+import { mountAdventureIndex } from './adventure-index.js'
 
 const number = n => String(n).padStart(2,'0')
 const specialGroup = { members: Object.keys(specials) }
@@ -55,8 +56,7 @@ function mountSlider(section,openStory) {
     stage.show(id,portraits[id].hero,direction)
   }
 
-  function selectParty() {
-    const next = special ? specialGroup : parties[select.selectedIndex]
+  function selectParty(next,adventure) {
     if (party===next) return
     party = next
     roster.replaceChildren(...party.members.map((id,i) => {
@@ -82,22 +82,19 @@ function mountSlider(section,openStory) {
       })
       return button
     }))
-    if (select) {
-      const adventure = select.selectedOptions[0].textContent
-      find('adventure').textContent = adventure
-      action.setAttribute('aria-label','Guarda gli episodi di '+adventure)
-    }
+    if (select) action.setAttribute('aria-label','Guarda gli episodi di '+adventure)
     selectHero(positions.get(party) ?? 0)
   }
 
   if (select) {
-    parties.forEach(({slug,part},i) => {
-      const {title} = series.find(story => story.slug===slug)
-      select.add(new Option(title+(part ? ' · '+(part===1?'I':'II') : ''),i))
+    const adventures = parties.map(({slug,part}) => {
+      const story = series.find(item => item.slug===slug)
+      return { story, part, title:story.title+(part ? ' · '+(part===1?'I':'II') : '') }
     })
-    select.addEventListener('change',selectParty)
+    mountAdventureIndex(select,adventures,(index,title) => selectParty(parties[index],title))
     action.addEventListener('click',() => openStory(party.slug,party.part))
   } else {
+    selectParty(specialGroup)
     action.addEventListener('click',() => openStory('origini'))
   }
   find('prev').addEventListener('click',() => move(-1))
@@ -108,5 +105,4 @@ function mountSlider(section,openStory) {
     event.preventDefault()
     selectHero(keys[event.key],true,keys[event.key]<current ? -1 : 1)
   })
-  selectParty()
 }

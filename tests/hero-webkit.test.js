@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { webkit } from 'playwright'
+import { cast, parties } from '../src/season.js'
 
 const skip = !existsSync(webkit.executablePath()) && 'Per provare WebKit esegui npx playwright install webkit'
 
@@ -173,6 +174,31 @@ test('WebKit mobile, il link alla compagnia resta sotto il menu e il gesto later
   await swipe(.24,94)
   assert.notEqual(await character.textContent(),before)
   assert.equal(await page.locator('#special .cast-name').textContent(),'Orim')
+})
+
+test('WebKit mobile, l’indice dei Personaggi resta nello schermo e cambia avventura con un tocco', { skip }, async t => {
+  const page = await mobilePage(t,'#personaggi')
+  await page.evaluate(() => document.fonts.ready)
+  const section = page.locator('#personaggi')
+  const select = section.locator('.cast-select')
+  const menu = page.locator('#cast-adventures[role=listbox]')
+  for (const [width,height,index] of [[390,844,1],[320,568,3],[844,390,parties.length-1]]) {
+    await page.setViewportSize({width,height})
+    await section.evaluate(el => el.scrollIntoView({behavior:'instant'}))
+    await select.tap()
+    await menu.waitFor()
+    await page.waitForFunction(() => {
+      const box = document.querySelector('#cast-adventures').getBoundingClientRect()
+      return box.width>0 && box.height>0 && box.left>=-1 && box.top>=-1 &&
+        box.right<=innerWidth+1 && box.bottom<=innerHeight+1
+    })
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),width)
+    await menu.locator('[role=option]').nth(index).tap()
+    await menu.waitFor({state:'hidden'})
+    assert.equal(await select.getAttribute('aria-expanded'),'false')
+    assert.equal(await select.getAttribute('data-index'),String(index))
+    assert.equal(await section.locator('.cast-name').textContent(),cast[parties[index].members[0]][0])
+  }
 })
 
 test('WebKit mobile, il link Special apre lo slider e le frecce cambiano il primo piano', { skip }, async t => {
