@@ -41,11 +41,17 @@ img, canvas { display: block }
   top: calc(var(--nav-offset) + 10px);
   right: 12px;
   width: 74px;
-  height: 36px;
+  height: 44px;
   background: #080e10f2;
   border: 1px solid var(--line);
   color: var(--gold);
   font: bold 12px monospace;
+}
+.fps-meter::after {
+  content: attr(data-detail);
+  display: block;
+  color: var(--ivory);
+  font: 10px/1.35 Manrope,sans-serif;
 }
 .brand { display: flex; align-items: center; gap: .2em; font: 700 clamp(34px,3vw,54px)/1 Cinzel, Georgia, serif; letter-spacing: -.055em; justify-self: start }
 .brand-seal { position: relative; width: 1.15em; margin-bottom: .07em; flex: none; letter-spacing: normal; pointer-events: none }
@@ -170,6 +176,10 @@ nav a[aria-current]::after { opacity: 1 }
 .lantern.warm { opacity: 1; transition-duration: .28s }
 @media (prefers-reduced-motion:reduce) { .lantern { display: none; transition: none } }
 .painting { width: 100%; height: auto }
+.hero-stage.lit.painted .landscape { z-index: -1; pointer-events: none }
+.hero-stage.lit.painted .painting { visibility: hidden }
+.hero-stage.lit.painted .landscape::after { content: none }
+.hero-stage.painted:not(.lit) #embers { visibility: hidden }
 .dragon-eye, .blade { position: absolute; translate: -50% -50%; pointer-events: none }
 .dragon-eye { left: 72.7%; top: 33.4%; width: 4.7%; aspect-ratio: 1; background: radial-gradient(closest-side,#fff3a7 0%,#ffab0caa 7%,#fc710354 25%,transparent); animation: breathe 5s infinite ease-in-out }
 .blade { left: 78.1%; top: 78.1%; width: 9%; height: 1px; rotate: -30deg; background: linear-gradient(90deg,transparent,#fff2cb,transparent); filter: drop-shadow(0 0 4px gold); animation: glint 8s infinite ease-in-out; transform-origin: center }

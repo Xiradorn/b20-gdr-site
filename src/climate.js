@@ -1,5 +1,6 @@
 import { sceneLights } from './scene-lights.js'
 import { worldDepth } from './world-depth.js'
+import { frameBudget } from './frame-budget.js'
 
 // On phones the entire painting fits in the same canvas. Cache the two
 // gradients at the exact output size, using the CSS stops of the static
@@ -33,6 +34,8 @@ export function mountClimate(rail, motion) {
   if (!ctx) return () => {}
   const lights = sceneLights(ctx)
   const depth = worldDepth(rail,ctx)
+  const budget = frameBudget()
+  canvas.dataset.quality = '0'
 
   const { cos, sin, PI } = Math
   const clamp = n => Math.min(1, Math.max(0, n))
@@ -65,6 +68,7 @@ export function mountClimate(rail, motion) {
   const flame = gradient('#fff3bc','#ff7014',true)
 
   let w, h, ratio, small, aspect, view, time = 0, fade = 1
+  let level = 0, density = 1
   // Keep the eye line clear even when the wind blows particles over a face.
   function distanceFromFace(x,y) {
     const dx = (x-(small ? .54 : .72))*(small ? 5 : 10)
@@ -78,6 +82,7 @@ export function mountClimate(rail, motion) {
     ctx.globalAlpha = clamp(alpha)*fade
   }
   function glow(fill,x,y,rx,ry,angle,alpha,z) {
+    if (alpha*fade<.003) return
     locate(x,y,rx,ry,angle,alpha,z)
     ctx.fillStyle = fill
     ctx.fillRect(-1,-1,2,2)
@@ -85,23 +90,25 @@ export function mountClimate(rail, motion) {
 
   // Slow horizontal eddies at different depths, beneath the sharp foreground.
   function haze(fill,alpha) {
-    for (let i=0;i<12;i++) {
+    const count = 12*density
+    for (let i=0;i<count;i++) {
       const {x,y,depth} = particles[i]
       const u = (x + time*(.016+.015*depth))%1
       glow(fill,1-u,.47+.29*y+.035*sin(8*u+i),w*(.16+.2*depth),
-        h*(.028+.052*y),.13*sin(time*.29+i),alpha*sin(PI*u))
+        h*(.028+.052*y),.13*sin(time*.29+i),alpha*sin(PI*u)*clamp(count-i)/density)
     }
   }
 
   function dnd() {
-    for (let i=0;i<(small ? 42 : 86);i++) {
+    const count = (small ? 42 : 86)*density
+    for (let i=0;i<count;i++) {
       const {x,y,depth,phase} = particles[i]
       const u = (phase+time*(.05+.066*depth))%1
       const px = x+.034*sin(9*u+i)
       const py = .88-.84*u+.038*cos(11*u+7*y)
       const size = 3+depth**3*9
       const shine = sin(PI*u)*(.68+.32*sin(4*time+i))*(small || x>.45 ? 1 : .45)
-      glow(gold,px,py,size,size*(1+depth*.7),.7,shine*distanceFromFace(px,py),depth*depth)
+      glow(gold,px,py,size,size*(1+depth*.7),.7,shine*distanceFromFace(px,py)*clamp(count-i),depth*depth)
     }
     ctx.strokeStyle = '#ffdf91'
     ctx.lineWidth = 1.15
@@ -163,19 +170,21 @@ export function mountClimate(rail, motion) {
   function cyberpunk() {
     // Group rain by depth so each layer costs just one stroke.
     ctx.setTransform(ratio,0,0,ratio,0,0)
+    const count = (small ? 84 : particles.length)*density
     for (let layer=0;layer<3;layer++) {
       ctx.strokeStyle = layer===1 ? '#ff8ac6' : '#a9efff'
       ctx.globalAlpha = (.36-layer*.055)*fade
       ctx.lineWidth = .75+.27*layer
       ctx.beginPath()
       const length = 9+layer*11
-      for (let i=layer;i<(small ? 84 : particles.length);i+=3) {
+      for (let i=layer;i<count;i+=3) {
         const {x,phase,depth} = particles[i]
         const u = (phase + time*(.52+layer*.37+depth*.23))%1
         const left = x*(w+h*.123)-u*h*.123+view.nearX*layer*.43
         const top = u*(h*.89+length)-length
         ctx.moveTo(left,top)
-        ctx.lineTo(left-.123*length,top+length)
+        const streak = length*clamp(count-i)
+        ctx.lineTo(left-.123*streak,top+streak)
       }
       ctx.stroke()
     }
@@ -191,13 +200,14 @@ export function mountClimate(rail, motion) {
 
   function werewolf() {
     haze(mist,.044)
-    for (let i=0;i<(small ? 19 : 41);i++) {
+    const count = (small ? 19 : 41)*density
+    for (let i=0;i<count;i++) {
       const {x,y,depth,phase} = particles[i]
       const t = time*(.45+depth*.6)+phase*21
       const size = 6+13*depth**3
       const pulse = .07+.93*(.5+.5*cos(t*2.7))**3
       const px = x+.043*sin(t), py = .27+y*.47+.07*sin(1.6*t)
-      glow(green,px,py,size,size,0,pulse*distanceFromFace(px,py),depth*depth)
+      glow(green,px,py,size,size,0,pulse*distanceFromFace(px,py)*clamp(count-i),depth*depth)
     }
   }
 
@@ -206,7 +216,8 @@ export function mountClimate(rail, motion) {
     const origin = small ? .18 : .54
     glow(flame,origin,.53,w*.21,h*.27,-.1,light*.39)
     glow(gold,origin-.08,.8,w*.17,h*.076,-.26,light*.38)
-    for (let i=0;i<(small ? 39 : 74);i++) {
+    const count = (small ? 39 : 74)*density
+    for (let i=0;i<count;i++) {
       const {x,depth,phase} = particles[i]
       const u = (phase + time*(.089+.22*depth))%1
       const px = origin+.37*(x-.5)-.14*u+.023*sin(14*u+i)
@@ -214,7 +225,7 @@ export function mountClimate(rail, motion) {
       const size = 5+depth*6
       const heat = clamp(1.5-u*2.5)
       glow(flame,px,y,size*.68,size*(1+1.6*heat),-.48+.55*sin(11*u+i),
-        sin(PI*u)*(.58+heat*light)*clamp((1-u)*2),depth*depth)
+        sin(PI*u)*(.58+heat*light)*clamp((1-u)*2)*clamp(count-i),depth*depth)
     }
   }
 
@@ -243,12 +254,20 @@ export function mountClimate(rail, motion) {
   }
   function render(now) {
     frame = requestAnimationFrame(render)
+    const load = budget.sample(now)
+    if (load!==level) {
+      level = load
+      canvas.dataset.quality = String(level)
+    }
     // Let a slightly early 60 Hz callback through. A hard 14 ms cutoff
     // turns a 13/20 ms pair into a single 33 ms step on a busy display.
     if (last && now-last < 11) return
     const dt = last ? Math.min(48,now-last)/1000 : 1/60
     last = now
     time += dt
+    // Keep trajectories and clocks intact. Gradually fade the outer part
+    // of each particle pool instead of reseeding the scene on quality changes.
+    density += (1-.19*level-density)*(1-Math.exp(-dt*5))
     if (small && wash===undefined) wash = makeWash(canvas,art,aspect) ?? null
     if (target!==current) {
       fade = Math.max(0,fade-dt*6)
@@ -263,10 +282,7 @@ export function mountClimate(rail, motion) {
     const zoom = parseFloat(art.scale) || 1
     const x = left*zoom+canvas.width*.72*(1-zoom)
     const y = top*zoom+canvas.height*.2*(1-zoom)
-    ctx.setTransform(scale*zoom,0,0,scale*zoom,x,y)
-    view = depth.project(time,dt,fade)
-    view.lampX = (view.u*canvas.width-x)/(scale*zoom)
-    view.lampY = (view.v*canvas.height-y)/(scale*zoom)
+    view = depth.project(time,dt,fade,level,x,y,scale*zoom)
     lights(current,time,fade,view)
     worlds[current]()
     // During a swipe the painting translates independently of its caption.
@@ -282,6 +298,7 @@ export function mountClimate(rail, motion) {
     if (!visible || !w || !h || motion.matches || document.hidden || document.querySelector('dialog[open]')) {
       cancelAnimationFrame(frame)
       frame = last = 0
+      budget.reset()
       // The outgoing painting can slide off the rail before its fade
       // finishes. Move the canvas so the observer can see the new one.
       if (current!==target) {
@@ -301,6 +318,7 @@ export function mountClimate(rail, motion) {
     const { width, height } = entry.contentRect
     w = width
     h = height
+    budget.reset()
     small = h < rail.clientHeight - 1
     aspect = h/rail.clientHeight
     // Keep portrait detail at native CSS resolution through 1440 × 830.

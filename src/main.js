@@ -7,6 +7,7 @@ import { mountWorlds } from './worlds.js'
 import { makeWard } from './ward.js'
 import { makeRavens } from './ravens.js'
 import { atmosphere } from './atmosphere.js'
+import { frameBudget } from './frame-budget.js'
 import { makeDial, makeHalo } from './dial.js'
 import { mountBrand } from './brand.js'
 import { playIntro } from './intro.js'
@@ -139,6 +140,8 @@ foreground.append(lantern)
 const fly = makeRavens(foreground)
 const cast = makeWard(foreground)
 const embers = find('#embers')
+const heroBudget = frameBudget()
+let heroQuality
 const foot = find('.footline')
 const tavern = find('.inn-frame')
 const panTavern = mountTavern(tavern, motion)
@@ -239,7 +242,10 @@ function animate(now) {
   // Both layers must use the same radius even during a fast touch gesture.
   if (pending) measure()
   frame = 0
-  if (motion.matches || !visible || document.hidden || dialog.open || library.open) return
+  if (motion.matches || !visible || document.hidden || dialog.open || library.open) {
+    heroBudget.reset()
+    return
+  }
   const dt = last ? Math.min(64, now-last) : 16
   last = now
   age += dt / 1000
@@ -260,8 +266,14 @@ function animate(now) {
   }
   // Once the aperture covers the viewport, only the scroll easing is needed.
   if (travel >= .91) {
+    heroBudget.reset()
     if (travel !== target || follow !== target) frame = requestAnimationFrame(animate)
     return
+  }
+  const load = heroBudget.sample(now)
+  if (load!==heroQuality) {
+    heroQuality = load
+    stage.dataset.quality = String(load)
   }
   const ease = 1 - Math.exp(-dt/240)
   x += (aimX-x)*ease
@@ -289,9 +301,9 @@ function animate(now) {
   }
   foreground.style.transform = landscape.style.transform = 'translate3d('+pan+'px,'+lift+'px,0) scale('+zoom+')'
   stage.classList.toggle('casting',pulse>0 && pulse<4.4)
-  const lit = draw?.(age,travel,x,-y,pulse,bounds,screenWidth,stageHeight) ?? false
+  const lit = draw?.(age,travel,x,-y,pulse,bounds,screenWidth,stageHeight,load) ?? false
   stage.classList.toggle('lit',lit)
-  cast(pulse,travel,x,!lit)
+  cast(pulse,travel,x,!lit,load)
   if (rings && !housing.hidden) rings.draw(age,x,y)
   halo.draw(age)
   fly(age, travel)
@@ -340,6 +352,7 @@ function measure() {
     moveMarker(nav[current])
   }
   if (stageHeight !== height || screenWidth !== width) {
+    heroBudget.reset()
     realign = true
     navOffset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)
     // Rotation reflows the tavern above the panorama. Keep a docked scene

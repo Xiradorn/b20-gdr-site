@@ -100,7 +100,9 @@ Se WebKit è installato, la suite controlla anche la hero su uno schermo tattile
 
 ### Fluidità su iPhone
 
-Per una prova in Safari, aggiungi `?fps=1` all’indirizzo della pagina, prima di un eventuale `#strumenti`. Dopo il prologo appare un contatore che puoi chiudere con un tocco. Ogni secondo indica quante volte il browser ha eseguito `requestAnimationFrame`. Su uno schermo a 120 Hz la frequenza dei richiami può superare quella dei singoli effetti. Il contatore si ferma in secondo piano e non salva o trasmette dati.
+La hero e il mondo in primo piano regolano la qualità degli effetti in modo indipendente. Se diversi fotogrammi rallentano nell’arco di mezzo secondo, il sito riduce gradualmente il dettaglio di nuvole e nebbia, la complessità dello scudo e la densità delle particelle. Dopo almeno tre secondi di stabilità torna a provare un livello superiore. La superficie visibile della hero mantiene la stessa risoluzione e la fiammata resta animata a ogni fotogramma. Su WebKit per telefoni ad alta densità il dipinto e gli effetti condividono la stessa superficie.
+
+Per una prova in Safari, aggiungi `?fps=1` all’indirizzo della pagina, prima di un eventuale `#strumenti`. Dopo il prologo appare un contatore che puoi chiudere con un tocco. Nella hero e nei sei mondi indica anche la qualità attiva (Alta, Media o Leggera). Ogni secondo conta i richiami di `requestAnimationFrame`. Su uno schermo a 120 Hz la frequenza dei richiami può superare quella dei singoli effetti. Il contatore si ferma in secondo piano e non salva o trasmette dati.
 
 Per confrontare la fiammata e i sei mondi con un’anteprima precedente, salva il vecchio HTML in `tmp/prima.html` ed esegui questi comandi.
 

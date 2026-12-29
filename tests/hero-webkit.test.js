@@ -40,7 +40,7 @@ test('WebKit mobile, la hero riparte dopo rotazione, movimento ridotto e ritorno
   const buffer = () => canvas.evaluate(el => [el.width,el.height])
   const initial = await buffer()
   const webgl = await canvas.evaluate(el => Boolean(el.getContext('webgl2')))
-  if (webgl) await page.locator('.hero-stage.lit').waitFor()
+  if (webgl) await page.locator('.hero-stage.lit.painted').waitFor()
 
   await page.setViewportSize({ width: 844, height: 390 })
   await page.waitForFunction(() => document.querySelector('.hero-stage').clientWidth === 844)
@@ -59,10 +59,13 @@ test('WebKit mobile, la hero riparte dopo rotazione, movimento ridotto e ritorno
       return rect.width === 844 && gl.getUniform(program,gl.getUniformLocation(program,'transposeView')) &&
         bounds.every((value,i) => Math.abs(value*(i%2 ? rect.height : rect.width)-expected[i]) < 1)
     })
+    await page.locator('.hero-stage.lit.painted').waitFor()
     assert.deepEqual(await buffer(), initial)
+    assert.equal(await canvas.evaluate(el => el.getContext('webgl2').getError()),0)
   }
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.locator('#embers').waitFor({ state: 'hidden' })
+  await page.locator('.landscape .painting').waitFor({ state: 'visible' })
   await cast.waitFor({ state: 'detached' })
   const running = await page.locator('.hero').evaluate(el =>
     el.getAnimations({ subtree: true }).some(animation => animation.playState === 'running'))
@@ -80,6 +83,34 @@ test('WebKit mobile, la hero riparte dopo rotazione, movimento ridotto e ritorno
   await page.locator('#headline').waitFor()
   const camera = await page.locator('.landscape').evaluate(el => el.style.transform)
   await page.waitForFunction(before => document.querySelector('.landscape').style.transform !== before, camera)
+})
+
+test('WebKit mobile mantiene il dipinto e i movimenti se manca memoria per il cielo', { skip }, async t => {
+  const page = await mobilePage(t)
+  if (!await page.evaluate(() => !!window.WebGL2RenderingContext)) return t.skip('WebGL 2 assente')
+  await page.evaluate(() => {
+    const proto = WebGL2RenderingContext.prototype
+    const allocate = proto.createRenderbuffer
+    const error = proto.getError
+    let failed = false
+    proto.createRenderbuffer = function() {
+      if (this.canvas.id!=='embers') return allocate.call(this)
+      failed = true
+      return null
+    }
+    proto.getError = function() {
+      if (failed && this.canvas.id==='embers') {
+        failed = false
+        window.recovered = true
+        return this.OUT_OF_MEMORY
+      }
+      return error.call(this)
+    }
+  })
+  await page.keyboard.press('Escape')
+  await page.locator('.hero-stage.lit.painted').waitFor()
+  assert.equal(await page.evaluate(() => window.recovered),true)
+  assert.equal(await page.locator('#embers').evaluate(el => el.getContext('webgl2').getError()),0)
 })
 
 test('WebKit mobile, le gemme del portale restano visibili dopo la rotazione', { skip }, async t => {
@@ -155,6 +186,7 @@ test('WebKit mobile, la scena si ferma prima dei comandi e riparte col ritratto 
   const page = await mobilePage(t,'?fps=1#strumenti')
   const meter = page.locator('.fps-meter')
   await page.waitForFunction(() => /^[1-9]\d* FPS$/.test(document.querySelector('.fps-meter')?.textContent))
+  assert.match(await meter.getAttribute('data-detail'),/^(Alta|Media|Leggera)$/)
   await meter.tap()
   await meter.waitFor({state:'detached'})
   const painting = page.locator('.world-rail .scene-dnd.shaded .weather')
@@ -164,7 +196,12 @@ test('WebKit mobile, la scena si ferma prima dei comandi e riparte col ritratto 
     const draw = ctx.drawImage
     window.landscapes = 0
     ctx.drawImage = function (source,...args) {
-      if (source instanceof HTMLImageElement) window.landscapes++
+      // The adaptive renderer can reuse the previous opaque frame when
+      // the camera has moved by less than a fraction of a pixel.
+      if (source instanceof HTMLImageElement ||
+          (source instanceof HTMLCanvasElement && source.width===c.width && source.height===c.height)) {
+        window.landscapes++
+      }
       return draw.call(this,source,...args)
     }
   })

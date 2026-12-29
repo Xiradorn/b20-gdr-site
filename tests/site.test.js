@@ -63,6 +63,42 @@ async function open(t, width, height, { reduced = false, webgl = true, hasTouch 
   return page
 }
 
+test('La hero adatta il cielo in due passaggi senza ridimensionare la scena', async t => {
+  const page = await open(t, 390, 844, {duringIntro:true, hasTouch:true})
+  await page.evaluate(() => {
+    // Simulate sustained 30 Hz without depending on the test computer’s GPU.
+    const raf = window.requestAnimationFrame.bind(window)
+    let time = performance.now(), previous
+    window.requestAnimationFrame = callback => raf(now => {
+      if (previous!==now) {
+        previous = now
+        time += 34
+      }
+      callback(time)
+    })
+    const proto = WebGL2RenderingContext.prototype
+    const blit = proto.blitFramebuffer
+    window.passes = []
+    proto.blitFramebuffer = function(...args) {
+      if (this.canvas.id==='embers') window.passes.push([args[2],args[3],args[6],args[7]])
+      return blit.apply(this,args)
+    }
+  })
+  await page.keyboard.press('Escape')
+  await page.locator('.hero-stage.lit').waitFor()
+  const buffer = await page.locator('#embers').evaluate(el => [el.width,el.height])
+  await page.locator('.hero-stage.lit[data-quality="2"]').waitFor()
+  const { passes, error } = await page.evaluate(() => ({
+    passes: window.passes,
+    error: document.querySelector('#embers').getContext('webgl2').getError(),
+  }))
+  assert.equal(error,0)
+  for (const scale of [.74,.52]) {
+    assert.ok(passes.some(([w,h]) => w===Math.round(buffer[0]*scale) && h===Math.round(buffer[1]*scale)))
+  }
+  assert.ok(passes.every(([,,w,h]) => w===buffer[0] && h===buffer[1]))
+})
+
 test('L’astrolabio accende i sei mondi e riparte a ogni ricarica', async t => {
   const page = await open(t, 1366, 768, { webgl:false, duringIntro:true })
   const intro = page.locator('#prologue')

@@ -11,10 +11,31 @@ void main(){
   gl_Position = vec4(p * 2. - 1., 0., 1.);
 }`
 
+// On dense WebKit touch screens keep the scene and the overlay on a single
+// native-resolution surface so the browser needn't resample both layers.
+const sceneFragment = `#version 300 es
+precision highp float;
+in vec2 uv;
+uniform sampler2D painting;
+uniform vec4 landscape;
+uniform float travel;
+uniform bool feather;
+out vec4 color;
+void main() {
+  vec2 p = (vec2(uv.x,1.-uv.y)-landscape.xy)/landscape.zw;
+  vec3 ink = vec3(8.,14.,16.)/255.;
+  color = vec4(ink,1.);
+  if (min(p.x,p.y)<0. || max(p.x,p.y)>1.) return;
+  float gain = 1.-.68*smoothstep(0.,.625,travel);
+  if (feather) gain *= clamp(min(p.y/.14,(1.-p.y)/.3),0.,1.);
+  color.rgb = mix(ink,texture(painting,p).rgb,gain);
+}`
+
 const vaporFragment = `#version 300 es
 precision highp float;
 in vec2 uv;
 uniform float time, travel, aspect;
+uniform int load;
 out vec4 color;
 uniform sampler2D grain, shade;
 float noise(vec2 p) {
@@ -25,6 +46,14 @@ float noise(vec2 p) {
 float fbm(vec2 p){
   mat2 r = mat2(1.63,1.27,-1.27,1.63);
   return .54*noise(p) + .27*noise(r*p) + .14*noise(r*r*p) + .05*noise(r*r*r*p);
+}
+// Only the distant layers lose fine grain. Replace the missing, zero-centred
+// variation with its mean, keeping the illumination and cloud mass stable.
+float skyNoise(vec2 p) {
+  if (load==0) return fbm(p);
+  mat2 r = mat2(1.63,1.27,-1.27,1.63);
+  float mass = .54*noise(p) + .27*noise(r*p);
+  return mass + (load==1 ? .14*noise(r*r*p)+.025 : .095);
 }
 ${breath}
 // Two drifting strata in the openings between the wing, spires and jaw.
@@ -46,7 +75,7 @@ vec4 clouds(vec2 p) {
   vec2 wind = nearBank ? vec2(19.,2.8) : vec2(8.5,1.1);
   vec2 q = (p+time*wind)/(nearBank ? vec2(93.,50.) : vec2(86.,71.));
   float turbulence = noise(q*.63+vec2(.036*time,0.));
-  float mass = fbm(q+vec2(turbulence,1.3*turbulence-.047*time));
+  float mass = skyNoise(q+vec2(turbulence,1.3*turbulence-.047*time));
   float fluff = smoothstep(.34,.7,mass);
   float rim = smoothstep(.49,.69,mass) * (1.-smoothstep(.69,.85,mass));
   vec3 pearl = nearBank ? vec3(.79,.81,.78) : vec3(1.,.88,.64);
@@ -74,8 +103,8 @@ float mistDensity(vec2 p) {
   if (p.y > .46) return 0.;
   float t = time*.078;
   vec2 field = p*vec2(4.,13.);
-  float n = fbm(field*.86 + vec2(t,.1*t));
-  float wisps = fbm(field + vec2(n-t*1.6,n*.8+t*.4));
+  float n = skyNoise(field*.86 + vec2(t,.1*t));
+  float wisps = skyNoise(field + vec2(n-t*1.6,n*.8+t*.4));
   float height = p.y+.12-.14*(n-.5);
   float bank = exp(-17.*height*height);
   return smoothstep(.33,.85,wisps)*bank*(.145+.28*travel);
@@ -155,7 +184,7 @@ void main() {
   color = vec4(1.,.26+.32*core,.045+.17*core,(core+halo)*shine);
 }`
 
-function compile(gl, vertex, fragment, names = ['time','travel','aspect','wind','scale','landscape','pulse','grain','shade','transposeView']) {
+function compile(gl, vertex, fragment, names = ['time','travel','aspect','wind','scale','landscape','pulse','grain','shade','transposeView','load']) {
   const program = gl.createProgram()
   for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
     const shader = gl.createShader(type)
@@ -204,6 +233,61 @@ function makeShade(gl,ctx,element) {
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,256,256,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(pixels.buffer))
 }
 
+// Draw the expensive sky into a smaller surface only when needed. WebKit
+// keeps the original visible buffer across quality and orientation changes.
+// The wind meshes and individual embers always land at full resolution.
+function skyRenderer(gl,canvas,density) {
+  const targets = []
+  function allocate(scale) {
+    const w = Math.max(1,Math.round(canvas.width*scale))
+    const h = Math.max(1,Math.round(canvas.height*scale))
+    const buffer = gl.createFramebuffer()
+    const color = gl.createRenderbuffer()
+    if (buffer && color) {
+      gl.bindRenderbuffer(gl.RENDERBUFFER,color)
+      gl.renderbufferStorage(gl.RENDERBUFFER,gl.RGBA8,w,h)
+      gl.bindRenderbuffer(gl.RENDERBUFFER,null)
+      gl.bindFramebuffer(gl.FRAMEBUFFER,buffer)
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.RENDERBUFFER,color)
+      const complete = gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+      if (complete) return { buffer, color, w, h }
+    }
+    gl.deleteRenderbuffer(color)
+    gl.deleteFramebuffer(buffer)
+    // Don't attribute a failed sky allocation to the subsequent art upload.
+    gl.getError()
+    return null
+  }
+  return level => {
+    if ((level || density>1) && targets[level]===undefined) {
+      targets[level] = allocate([1,.74,.52][level]/density)
+    }
+    const target = targets[level]
+    if (target) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER,target.buffer)
+      gl.viewport(0,0,target.w,target.h)
+    }
+    gl.drawArrays(gl.TRIANGLES,0,3)
+    if (!target) return
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,null)
+    gl.blitFramebuffer(0,0,target.w,target.h,0,0,canvas.width,canvas.height,gl.COLOR_BUFFER_BIT,gl.LINEAR)
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,null)
+    gl.viewport(0,0,canvas.width,canvas.height)
+    // A driver can support the allocation but reject the filtered copy.
+    // Probe once per surface and repaint the same frame on the main buffer.
+    if (!target.checked) {
+      target.checked = true
+      if (gl.getError()!==gl.NO_ERROR) {
+        gl.deleteRenderbuffer(target.color)
+        gl.deleteFramebuffer(target.buffer)
+        targets[level] = null
+        gl.drawArrays(gl.TRIANGLES,0,3)
+      }
+    }
+  }
+}
+
 export function atmosphere(canvas) {
   const stage = canvas.parentElement
   const shade = stage.querySelector('.shade')
@@ -214,8 +298,10 @@ export function atmosphere(canvas) {
   const ctx = tile.getContext('2d',{willReadFrequently:true})
   if (!ctx) return null
   const painting = stage.querySelector('.painting')
-  let fog, sparks, wind, count, factor, ready = false
-  let textured = false
+  let fog, sparks, wind, scene, drawSky, count, factor, ready = false
+  const native = navigator.vendor?.startsWith('Apple') && matchMedia('(pointer:coarse)').matches &&
+    devicePixelRatio>=2 && Math.min(innerWidth,innerHeight)<=600
+  let textured = false, settle = 0
   let width, height, transposed, feather
   function resize(w,h,initial = false) {
     // Resizing a live WebGL drawing buffer can leave a blank layer in WebKit.
@@ -226,14 +312,18 @@ export function atmosphere(canvas) {
     if (initial) {
       // Bound the cost of the layered sky on large viewports. The artwork,
       // lettering and foreground stay at their native resolution.
-      const ratio = Math.min(w < 760 ? 1 : 1.25,devicePixelRatio,Math.sqrt(1048576/(w*h)))
+      const ratio = native ? Math.min(3,devicePixelRatio,Math.sqrt(3200000/(w*h))) :
+        Math.min(w < 760 ? 1 : 1.25,devicePixelRatio,Math.sqrt(1048576/(w*h)))
       canvas.width = Math.round(w*ratio)
       canvas.height = Math.round(h*ratio)
       gl.viewport(0,0,canvas.width,canvas.height)
+      drawSky = skyRenderer(gl,canvas,native ? ratio : 1)
     }
     width = w
     height = h
-    transposed = (w > h) !== (canvas.width > canvas.height)
+    const swap = (w > h) !== (canvas.width > canvas.height)
+    if (!initial && swap !== transposed) settle = 2
+    transposed = swap
     canvas.style.width = (transposed ? h : w)+'px'
     canvas.style.height = (transposed ? w : h)+'px'
     canvas.style.transform = transposed ? 'matrix(0,1,1,0,0,0)' : ''
@@ -249,7 +339,7 @@ export function atmosphere(canvas) {
     return { ...shader,...windMesh(gl) }
   }
   function drawWind(time,pulse,travel,bounds) {
-    if (!wind || travel >= .43) return
+    if (!wind || (travel >= .43 && !scene)) return
     if (!textured) {
       if (!painting.complete || !painting.naturalWidth) return
       gl.activeTexture(gl.TEXTURE2)
@@ -263,19 +353,30 @@ export function atmosphere(canvas) {
         return
       }
     }
-    // Draw behind the premultiplied sky. Only the two meshes need blending.
+    // Blend the animated meshes and optional painting behind the premultiplied sky.
     gl.enable(gl.BLEND)
     gl.blendFunc(gl.ONE_MINUS_DST_ALPHA,gl.ONE)
-    gl.useProgram(wind.program)
-    gl.uniform1f(wind.time,time)
-    gl.uniform1f(wind.pulse,pulse)
-    gl.uniform1f(wind.travel,travel)
-    gl.uniform1i(wind.transposeView,transposed)
-    gl.uniform1i(wind.feather,feather)
-    gl.uniform4fv(wind.landscape,bounds)
-    gl.bindVertexArray(wind.mesh)
-    gl.drawElements(gl.TRIANGLES,wind.count,gl.UNSIGNED_SHORT,0)
-    gl.bindVertexArray(null)
+    if (travel<.43) {
+      gl.useProgram(wind.program)
+      gl.uniform1f(wind.time,time)
+      gl.uniform1f(wind.pulse,pulse)
+      gl.uniform1f(wind.travel,travel)
+      gl.uniform1i(wind.transposeView,transposed)
+      gl.uniform1i(wind.feather,feather)
+      gl.uniform4fv(wind.landscape,bounds)
+      gl.bindVertexArray(wind.mesh)
+      gl.drawElements(gl.TRIANGLES,wind.count,gl.UNSIGNED_SHORT,0)
+      gl.bindVertexArray(null)
+    }
+    if (scene) {
+      gl.useProgram(scene.program)
+      gl.uniform1i(scene.transposeView,transposed)
+      gl.uniform1i(scene.feather,feather)
+      gl.uniform1f(scene.travel,travel)
+      gl.uniform4fv(scene.landscape,bounds)
+      gl.drawArrays(gl.TRIANGLES,0,3)
+      if (!stage.classList.contains('painted')) stage.classList.add('painted')
+    }
   }
   function setup() {
     fog = compile(gl,vaporVertex,vaporFragment)
@@ -293,6 +394,14 @@ export function atmosphere(canvas) {
     gl.uniform1i(fog.grain,0)
     gl.uniform1i(fog.shade,1)
     try { wind = setupWind() } catch { wind = null }
+    scene = null
+    if (native && wind) {
+      try {
+        scene = compile(gl,vaporVertex,sceneFragment,['landscape','transposeView','travel','painting','feather'])
+        gl.useProgram(scene.program)
+        gl.uniform1i(scene.painting,2)
+      } catch { scene = null }
+    }
     resize(stage.clientWidth,stage.clientHeight,true)
     ready = true
   }
@@ -300,12 +409,12 @@ export function atmosphere(canvas) {
   canvas.addEventListener('webglcontextlost',event => {
     event.preventDefault()
     ready = false
-    stage.classList.remove('lit')
+    stage.classList.remove('lit','painted')
   })
   canvas.addEventListener('webglcontextrestored',() => {
     try { setup() } catch { ready = false }
   })
-  return (time,travel,x,y,pulse,bounds,w,h) => {
+  return (time,travel,x,y,pulse,bounds,w,h,load) => {
     if (!ready || !w || !h || gl.isContextLost()) return false
     if (w !== width || h !== height) {
       try { resize(w,h) } catch {
@@ -323,7 +432,8 @@ export function atmosphere(canvas) {
       gl.uniform1i(pass.transposeView,transposed)
       if (pass === fog) {
         gl.disable(gl.BLEND)
-        gl.drawArrays(gl.TRIANGLES,0,3)
+        gl.uniform1i(pass.load,load)
+        drawSky(load)
         drawWind(time,pulse,travel,bounds)
       } else {
         gl.enable(gl.BLEND)
@@ -333,6 +443,12 @@ export function atmosphere(canvas) {
         gl.drawArrays(gl.POINTS,0,count)
         if (pulse > 0) gl.drawArrays(gl.POINTS,500,116)
       }
+    }
+    // WebKit can present the old surface for a frame after rotation.
+    // Keep the CSS painting visible until the new orientation is ready.
+    if (settle) {
+      settle--
+      return false
     }
     return true
   }

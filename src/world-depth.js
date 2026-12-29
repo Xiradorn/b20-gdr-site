@@ -38,6 +38,9 @@ function expose(plate,id,source,start,end) {
 export function worldDepth(rail,ctx) {
   const plate = document.createElement('canvas')
   const view = { x:0, y:0, size:1, nearX:0, nearY:0, light:0, u:.5, v:.5, image:null }
+  const pose = { x:0, y:0, size:1, left:0, top:0, scale:1 }
+  const saved = { ...pose }
+  let base, paintedAt = -1
   let id, art, backdrop, source, reveal = 0, touch = 0
   let start, end, edge
   let u = .5, v = .5, active = false, aspect = 1
@@ -58,6 +61,7 @@ export function worldDepth(rail,ctx) {
   rail.addEventListener('scroll',() => { release(); touch = 0 },{passive:true})
 
   function reset() {
+    paintedAt = -1
     backdrop?.classList.remove('composed')
     if (source) source.onload = null
     source = view.image = null
@@ -72,6 +76,7 @@ export function worldDepth(rail,ctx) {
     art = style
   }
   function fit(fraction,scale,left) {
+    paintedAt = -1
     backdrop.classList.remove('composed')
     aspect = fraction
     // At rest the camera sees the widest crop. Leave room for the
@@ -92,7 +97,50 @@ export function worldDepth(rail,ctx) {
     }
     image.src = url
   }
-  function project(t,dt,fade) {
+  function draw(brush,alpha) {
+    brush.setTransform(pose.scale,0,0,pose.scale,pose.left,pose.top)
+    if (aspect<.99) {
+      brush.globalAlpha = 1
+      const unit = view.image.naturalWidth/width
+      brush.drawImage(view.image,start*unit,0,(end-start)*unit,view.image.naturalHeight,
+        start,0,end-start,height)
+      if (!backdrop.classList.contains('composed')) backdrop.classList.add('composed')
+    }
+    brush.save()
+    brush.globalAlpha = alpha
+    brush.transform(pose.size,0,0,pose.size,pose.x,pose.y)
+    brush.drawImage(plate,edge,0,plate.width*width/view.image.naturalWidth,height)
+    brush.restore()
+  }
+
+  // Measure displacement at the extremes of the visible crop. The camera
+  // and portrait are independent; either one can invalidate the saved shot.
+  function shift(dx,dy,ds) {
+    return Math.max(Math.abs(dx+ds*start),Math.abs(dx+ds*end),Math.abs(dy),Math.abs(dy+ds*height))
+  }
+  function compose(t,level) {
+    if (!base) base = document.createElement('canvas').getContext('2d',{alpha:false})
+    if (!base) return draw(ctx,1)
+    if (base.canvas.width!==ctx.canvas.width) base.canvas.width = ctx.canvas.width
+    if (base.canvas.height!==ctx.canvas.height) base.canvas.height = ctx.canvas.height
+    const dx = pose.left-saved.left, dy = pose.top-saved.top
+    const limit = level===1 ? .21 : .39
+    if (t-paintedAt>.12 || shift(dx,dy,pose.scale-saved.scale)>limit ||
+        shift(dx+pose.x*pose.scale-saved.x*saved.scale,dy+pose.y*pose.scale-saved.y*saved.scale,
+          pose.scale*pose.size-saved.scale*saved.size)>limit) {
+      draw(base,1)
+      Object.assign(saved,pose)
+      paintedAt = t
+    }
+    // A one-to-one copy preserves eyes and lettering. Project glints and
+    // curved details from this exact pose, even on a reused background.
+    ctx.resetTransform()
+    ctx.globalAlpha = 1
+    ctx.drawImage(base.canvas,0,0)
+    Object.assign(pose,saved)
+    ctx.setTransform(pose.scale,0,0,pose.scale,pose.left,pose.top)
+  }
+  function project(t,dt,fade,level,left,top,scale) {
     if (!source) load()
     touch = Math.max(0,touch-dt)
     const ease = 1-Math.exp(-dt*8)
@@ -107,30 +155,25 @@ export function worldDepth(rail,ctx) {
     const offset = depth => depth/(lens-depth-z)
     view.nearX = tx*offset(510)
     view.nearY = ty*offset(510)
+    pose.left = left
+    pose.top = top
+    pose.scale = scale
     if (view.image) {
-      // In portrait, WebKit can present one opaque surface more cheaply
-      // than blending a second zooming layer across the screen. Keep the
-      // CSS artwork until the first complete frame is available.
-      if (aspect<.99) {
-        ctx.globalAlpha = 1
-        const unit = view.image.naturalWidth/width
-        ctx.drawImage(view.image,start*unit,0,(end-start)*unit,view.image.naturalHeight,
-          start,0,end-start,height)
-        if (!backdrop.classList.contains('composed')) backdrop.classList.add('composed')
-      }
       reveal = Math.min(1,reveal+dt*1.6)
       const amount = fade*reveal*reveal*(3-2*reveal)
       const travel = offset(subjectZ)*amount
       const zoom = travel*z/lens
-      view.size = 1+zoom
-      view.x = tx*travel-540*zoom
-      view.y = ty*travel-206*zoom
-      ctx.save()
-      ctx.globalAlpha = Math.min(1,amount*3)
-      ctx.transform(view.size,0,0,view.size,view.x,view.y)
-      ctx.drawImage(plate,edge,0,plate.width*width/view.image.naturalWidth,height)
-      ctx.restore()
-    }
+      pose.size = 1+zoom
+      pose.x = tx*travel-540*zoom
+      pose.y = ty*travel-206*zoom
+      if (level && aspect<.99 && amount===1 && !active && !touch && view.light<.01) compose(t,level)
+      else draw(ctx,Math.min(1,amount*3))
+      view.x = pose.x
+      view.y = pose.y
+      view.size = pose.size
+    } else ctx.setTransform(scale,0,0,scale,left,top)
+    view.lampX = (view.u*ctx.canvas.width-pose.left)/pose.scale
+    view.lampY = (view.v*ctx.canvas.height-pose.top)/pose.scale
     return view
   }
   return { select, fit, project, reset }
