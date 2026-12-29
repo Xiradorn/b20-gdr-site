@@ -121,6 +121,16 @@
     <symbol id="tiktok" viewBox="0 0 24 24"><path d="M16.5 1a5.7 5.7 0 0 0 5.6 5.62v4a10 10 0 0 1-5.68-1.76v7.3A7.06 7.06 0 1 1 9.36 9.1q.7 0 1.22.1v4.06a3.14 3.14 0 1 0 1.9 2.9V1Z"/></symbol>
     <symbol id="play" viewBox="0 0 24 24"><path d="M6.5 3.7 20 12 6.5 20.3Z"/></symbol>
     <symbol id="arrow" viewBox="0 0 28 20"><path stroke="currentColor" stroke-width="1.5" fill="none" d="M1 10h25m-8-8 8 8-8 8"/></symbol>
+    <symbol id="cast-orbit" viewBox="-300 -300 600 600">
+      <g fill="none" stroke="currentColor" stroke-width=".8">
+        <circle r="245" stroke-dasharray="308 50 4 22.85"/>
+        <circle r="258" stroke-width="8" stroke-dasharray="1 19.26"/>
+        <circle r="269" stroke-dasharray="155 9 38 9"/>
+        <path d="M-112-245Q0-265 112-245M-112 245Q0 265 112 245M245-112Q265 0 245 112M-245-112Q-265 0-245 112"/>
+        <path d="M0-242l-19-27 19-27 19 27ZM0 242l19 27-19 27-19-27ZM-242 0l-27 19-27-19 27-19ZM242 0l27-19 27 19-27 19Z"/>
+        <path fill="currentColor" d="M0-286l5 17-5 17-5-17ZM0 286l-5-17 5-17 5 17ZM-286 0l17 5 17-5-17-5ZM286 0l-17-5-17 5 17 5Z"/>
+      </g>
+    </symbol>
     <symbol id="star" viewBox="0 0 20 20"><path d="M10 0q1 9 10 10-9 1-10 10Q9 11 0 10 9 9 10 0Z"/></symbol>
   </svg>
   <a class="skip" href="#inizio">Vai al contenuto</a>
@@ -249,6 +259,7 @@
           <h2 id="stories">Scegli <em>l’avventura.</em></h2>
         </div>
         <div class="archive-actions">
+          <a class="text-link cast-link" href="#personaggi">I personaggi <svg aria-hidden="true"><use href="#arrow"/></svg></a>
           <button type="button" class="previews" aria-pressed="false" hidden>Anteprime YouTube</button>
           <button class="button outline browse" aria-haspopup="dialog" type="button">
             <svg aria-hidden="true"><use href="#grid"/></svg> Tutti i video <span class="total"></span>
@@ -275,8 +286,58 @@
           <h3 id="feature-title">Le origini <em>del male.</em></h3>
           <p>Prima che gli eroi si incontrassero, qualcuno aveva già mosso la prima pedina.</p>
           <a class="button gold" href="https://www.youtube.com/watch?v=QhzJJRPX9mc" target="_blank" rel="noopener noreferrer" aria-haspopup="dialog" data-video="QhzJJRPX9mc" data-title="Le origini del male" data-type="Il film di B20 · Stagione I"><svg aria-hidden="true"><use href="#play"/></svg>Guarda il film</a>
+          <a class="text-link cast-link" href="#personaggi">Conosci i personaggi <svg aria-hidden="true"><use href="#arrow"/></svg></a>
         </div>
       </article>
+      <section id="personaggi" class="cast" aria-label="Personaggi della Stagione I" aria-roledescription="carosello">
+        <div class="cast-bar">
+          <div class="cast-heading">Personaggi</div>
+          <a class="cast-jump" href="#special">Special <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+          <label class="cast-book">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true">
+              <path d="M12 5Q7 2 2 4v15q5-2 10 1 5-3 10-1V4q-5-2-10 1v15M5 8l4 .5M5 11l4 .5m6-3 4-.5m-4 3.5 4-.5"/>
+            </svg>
+            <span class="cast-adventure" aria-hidden="true"></span>
+            <select class="cast-select" aria-label="Scegli l’avventura"></select>
+          </label>
+        </div>
+        <button type="button" class="button gold cast-watch" aria-haspopup="dialog">
+          <svg aria-hidden="true"><use href="#play"/></svg>Guarda gli episodi
+        </button>
+      </section>
+      <section id="special" class="cast is-special" aria-label="Personaggi speciali di B20" aria-roledescription="carosello">
+        <div class="cast-bar">
+          <div class="cast-heading"><svg aria-hidden="true"><use href="#star"/></svg>Special</div>
+          <a class="cast-jump" href="#personaggi">Personaggi <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+        </div>
+        <button type="button" class="button gold cast-film" aria-haspopup="dialog">
+          <svg aria-hidden="true"><use href="#play"/></svg>Il film di B20
+        </button>
+      </section>
+      <template id="cast-scene">
+        <div class="cast-art" aria-hidden="true">
+          <div class="cast-horizon"></div>
+          <div class="cast-paint"></div>
+          <div class="cast-light"></div>
+          <div class="cast-dust"></div>
+        </div>
+        <div class="cast-copy">
+          <div class="cast-identity" aria-live="polite" aria-atomic="true">
+            <div class="eyebrow"><i class="flourish"></i>Stagione I <span aria-hidden="true">/</span> <span class="cast-role"></span></div>
+            <h3 class="cast-name"></h3>
+            <p class="cast-line"></p>
+          </div>
+        </div>
+        <div class="cast-dock">
+          <div class="cast-roster" role="group" aria-label="Scegli il personaggio"></div>
+          <div class="cast-rule" aria-hidden="true"></div>
+          <span class="cast-index" aria-hidden="true"></span>
+          <div class="cast-arrows">
+            <button type="button" class="cast-prev" aria-label="Personaggio precedente"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+            <button type="button" class="cast-next" aria-label="Personaggio successivo"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+          </div>
+        </div>
+      </template>
       <noscript><a class="text-link" href="https://www.youtube.com/@b20-gdr/videos">Tutti i video su YouTube</a></noscript>
     </section>
 

@@ -160,8 +160,7 @@ function createArchive(motion) {
 
   function display(typing = false) {
     const words = normalize(input.value).split(' ')
-    const matches = videos.filter(episode => {
-      if (selection) return selection.slug === episode.story.slug
+    const matches = selection ? indexVideos([selection]) : videos.filter(episode => {
       if (settingSelect.value && setting(episode.story) !== settingSelect.value) return false
       return (kind === 'all' || episode.story.type === kind) && words.every(word => episode.keywords.includes(word))
     })
@@ -245,7 +244,15 @@ function createArchive(motion) {
   sort.addEventListener('click', () => { newest = !newest; display() })
   viewAll.addEventListener('click', () => { open(); input.focus() })
   by('.browse').addEventListener('click', () => open())
-  return { open, populate }
+  // One series can have different parties. Scope both the timeline and
+  // the resume button to the selected part without altering the catalogue.
+  function openPart(slug,part) {
+    const story = videos.find(episode => episode.story.slug===slug)?.story
+    if (!story) return
+    const episodes = story.episodes.filter(episode => episode.title.startsWith('Parte '+part+' · '))
+    open(episodes.length ? {...story, episodes, tag: story.tag+' · Parte '+part} : story)
+  }
+  return { open, populate, openPart }
 }
 
 // Previews are optional. A single player sits above the illustration, outside
@@ -311,7 +318,7 @@ function mountPreviews(track, motion) {
 // Native horizontal scrolling provides touch inertia and keyboard focus.
 // Arrow controls advance by one visible group, preserving the last full row.
 export function mountGallery(motion) {
-  const { open, populate } = createArchive(motion)
+  const { open, populate, openPart } = createArchive(motion)
   const track = by('.covers')
   populate(series)
   let cards = series.map(story => makeCover(story,open))
@@ -451,7 +458,8 @@ export function mountGallery(motion) {
     apply()
   })
 
-  return slug => {
+  return (slug,part) => {
+    if (part) return openPart(slug,part)
     const card = cards.find(node => node.dataset.series === slug)
     card?.click()
   }

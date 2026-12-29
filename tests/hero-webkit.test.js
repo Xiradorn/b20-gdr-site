@@ -151,6 +151,59 @@ test('WebKit mobile, le gemme del portale restano visibili dopo la rotazione', {
   }
 })
 
+test('WebKit mobile, il link alla compagnia resta sotto il menu e il gesto laterale sfoglia i ritratti', { skip }, async t => {
+  const page = await mobilePage(t,'#personaggi')
+  await page.evaluate(() => document.fonts.ready)
+  await page.waitForFunction(() => {
+    const top = document.querySelector('#personaggi').getBoundingClientRect().top
+    return Math.abs(top-parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop))<2
+  })
+  const painting = page.locator('#personaggi .cast-art')
+  const character = page.locator('#personaggi .cast-name')
+  const before = await character.textContent()
+  const box = await painting.boundingBox()
+  async function swipe(x,y) {
+    await page.mouse.move(box.x+box.width*.76,box.y+94)
+    await page.mouse.down()
+    await page.mouse.move(box.x+box.width*x,box.y+y,{steps:5})
+    await page.mouse.up()
+  }
+  await swipe(.7,220)
+  assert.equal(await character.textContent(),before)
+  await swipe(.24,94)
+  assert.notEqual(await character.textContent(),before)
+  assert.equal(await page.locator('#special .cast-name').textContent(),'Orim')
+})
+
+test('WebKit mobile, il link Special apre lo slider e le frecce cambiano il primo piano', { skip }, async t => {
+  const page = await mobilePage(t,'#special')
+  await page.evaluate(() => document.fonts.ready)
+  await page.waitForFunction(() => {
+    const top = document.querySelector('#special').getBoundingClientRect().top
+    return Math.abs(top-parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop))<2
+  })
+  const slider = page.locator('#special')
+  const character = page.locator('#personaggi .cast-name')
+  const before = await character.textContent()
+  assert.equal(await slider.locator('.cast-choice').count(),3)
+  for (const [direction,id,name] of [[null,'orim','Orim'],['prev','gatto','Il Gatto'],['next','orim','Orim'],['next','cuorescuro','Cuorescuro']]) {
+    if (direction) await slider.locator('.cast-'+direction).tap()
+    await page.waitForFunction(({id,name}) => {
+      const section = document.querySelector('#special')
+      const active = section.querySelector('.cast-choice[aria-pressed=true]')
+      const layer = section.querySelector('.cast-layer')
+      const image = layer?.querySelector('img')
+      return active?.getAttribute('aria-label')?.includes(name) &&
+        section.querySelector('.cast-name').textContent.includes(name) &&
+        layer?.dataset.id===id && layer.classList.contains('ready') &&
+        image?.complete && image.naturalWidth>=1000 && active.querySelector('img').naturalWidth===240
+    },{id,name})
+    assert.equal(await character.textContent(),before)
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),portrait.width)
+  }
+  assert.equal(await page.evaluate(() => location.hash),'#special')
+})
+
 test('WebKit mobile, i sei mondi restano allineati dopo salti rapidi e rotazione', { skip }, async t => {
   const page = await mobilePage(t,'#strumenti')
   assert.equal(await page.locator('.fps-meter').count(),0)

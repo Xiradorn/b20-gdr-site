@@ -87,6 +87,16 @@ La selezione di partenza comprende 40 giocate, cinque gameplay e un film, per un
 - `src/cinema.js` e `src/cinema.css` gestiscono la modale del film e delle giocate. Il codice del lettore è condiviso in `src/youtube-player.js`. Il player si carica quando il visitatore sceglie un video o attiva e usa le anteprime. La ripresa sfrutta la [YouTube IFrame API](https://developers.google.com/youtube/iframe_api_reference). I punti di visione degli ultimi 100 video restano nel browser, nella chiave `b20:visione:v1`. Se la memoria locale è disabilitata rimangono disponibili fino alla chiusura della pagina.
 - Per personalizzare una copertina, aggiorna la scheda in `src/catalog.js` e l’illustrazione in `src/library.css`. Se usi un trittico, indica pannello e ritaglio anche in `src/gallery.js`.
 
+## I personaggi della Stagione I
+
+In “Le giocate”, dopo il film, `#personaggi` raccoglie 35 ritratti delle otto avventure di D&D. Scegli un’avventura e sfoglia i PG con le miniature, le frecce o un gesto laterale sul ritratto. Da tastiera, una volta raggiunte le miniature con Tab, usa le frecce oppure Home e Fine. “Guarda gli episodi” apre le puntate del gruppo scelto. Le due parti della Forgia di Mefisto hanno gruppi e puntate separati.
+
+Il file [src/season.js](src/season.js) raccoglie i nomi, i profili, i ritratti e le formazioni. Ogni avventura usa lo stesso identificativo del [catalogo](src/catalog.js). Per ciascun ritratto, `hero` indica il dipinto alla risoluzione di origine e `thumb` la miniatura da 240 pixel. Il sito carica il dipinto del personaggio selezionato e usa le miniature per la fila dei comandi. L’anteprima locale incorpora tutti i file.
+
+Subito sotto i PG, `#special` presenta Orim, Cuorescuro e Il Gatto in una seconda galleria a tutta larghezza, con un collegamento al film. Puoi scorrere tra le due gallerie o usare i collegamenti “Special” e “Personaggi”. Le selezioni sono indipendenti e restano memorizzate per ogni avventura finché resti nella pagina.
+
+[src/portrait-stage.js](src/portrait-stage.js) regola il taglio dei dipinti e le luci in funzione dello schermo. La camera segue lo scorrimento. Le animazioni si fermano quando lo slider esce dallo schermo, la pagina passa in secondo piano o si apre un dialogo. Con la preferenza di movimento ridotto puoi sfogliare i ritratti senza transizioni.
+
 ## Verifiche
 
 ```sh

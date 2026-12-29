@@ -1,6 +1,18 @@
 # Illustrazioni di B20
 
-Le illustrazioni sono state create con ImageGen integrato. Le versioni WebP in `public/art` sono quelle caricate nel sito. I prompt originali sono riportati qui per chi vorrà mantenere la stessa direzione artistica.
+Le illustrazioni di scena sono state create con ImageGen integrato. Le versioni WebP in `public/art` sono quelle caricate nel sito. I prompt originali sono riportati qui per chi vorrà mantenere la stessa direzione artistica.
+
+## Ritratti dei personaggi della Stagione I
+
+Le 35 immagini `pg-*.webp` provengono dalle illustrazioni delle giocate e dalla raccolta dei personaggi di B20. I brevi testi di atmosfera sono ispirati ai dipinti.
+
+La galleria Special presenta le illustrazioni di B20 dedicate a [Orim](../public/art/special-orim.webp), [Cuorescuro](../public/art/special-cuorescuro.webp) e [Il Gatto](../public/art/special-gatto.webp). Lo sfondo della [sala](../public/art/special-hall.webp) viene dalle scene della raccolta B20.
+
+I 38 dipinti sono stati esportati in WebP alla risoluzione delle opere originali, da 1000 a 1123 pixel di larghezza. Le miniature `thumb-*.webp` sono copie separate larghe 240 pixel.
+
+## [cast-vale.webp](../public/art/cast-vale.webp)
+
+Paesaggio fantasy panoramico dipinto per lo sfondo dei personaggi. Crinali scuri sovrapposti, foschia color petrolio e cenere, due arcate di pietra in lontananza, un tenue chiarore bronzeo all’orizzonte. La parte sinistra resta in ombra per il testo. Nessuna figura, statua, creatura o scritta.
 
 ## [hero.webp](../public/art/hero.webp)
 

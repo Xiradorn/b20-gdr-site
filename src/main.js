@@ -3,6 +3,7 @@ import { mountTavernRoom } from './common-room.js'
 import { mountVoyage } from './voyage.js'
 import { tales } from './tales.js'
 import { mountGallery } from './gallery.js'
+import { mountCast } from './cast.js'
 import { mountWorlds } from './worlds.js'
 import { makeWard } from './ward.js'
 import { makeRavens } from './ravens.js'
@@ -68,6 +69,7 @@ for (const modal of [dialog,library]) {
 }
 const openStory = mountGallery(motion)
 mountTavernRoom(motion,openStory)
+mountCast(openStory)
 
 const voyage = mountVoyage(motion)
 let tale = tales.dnd
@@ -453,14 +455,15 @@ measure()
 
 // WebKit can resolve the initial fragment against fallback font metrics.
 // Leave scroll restoration and any manual navigation alone.
-if (['#strumenti','#giochi'].includes(location.hash) && performance.getEntriesByType('navigation')[0]?.type === 'navigate') {
+if (['#strumenti','#giochi','#personaggi','#special'].includes(location.hash) && performance.getEntriesByType('navigation')[0]?.type === 'navigate') {
   const anchor = location.hash
+  const destination = ['#strumenti','#giochi'].includes(anchor) ? chapters[2] : find(anchor)
   const input = new AbortController()
   for (const type of ['pointerdown','wheel','keydown','touchstart']) {
     addEventListener(type,() => input.abort(),{ passive:true,signal:input.signal })
   }
   document.fonts.ready.then(() => requestAnimationFrame(() => {
-    if (!input.signal.aborted && location.hash === anchor) chapters[2].scrollIntoView({behavior:'instant'})
+    if (!input.signal.aborted && location.hash === anchor) destination.scrollIntoView({behavior:'instant'})
     input.abort()
   }))
 }

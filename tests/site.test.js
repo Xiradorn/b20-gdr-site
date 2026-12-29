@@ -1,5 +1,6 @@
 import { tales } from '../src/tales.js'
 import { series } from '../src/updates.js'
+import { cast, parties } from '../src/season.js'
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
@@ -900,6 +901,151 @@ test('Film quasi a tutto schermo, anche in orizzontale, dalla taverna e dalla lo
   assert.equal(await p.locator('#film-title').textContent(), 'Le origini del male')
   await p.locator('#cinema .close').click()
   assert.equal(await p.locator('.inn-board a[href*="icalendar"]').count(), 1)
+})
+
+test('Personaggi della prima stagione, tastiera e riapertura delle giocate del gruppo attivo', async t => {
+  const p = await open(t, 1366, 820, {duringIntro:true})
+  await p.keyboard.press('Escape')
+  await p.locator('#prologue').waitFor({state:'detached'})
+  const section = p.locator('#giocate #personaggi')
+  await p.locator('.feature a[href="#personaggi"]').click()
+  await p.waitForFunction(() => location.hash === '#personaggi')
+  const backdrop = await section.locator('.cast-horizon').evaluate(el => getComputedStyle(el).backgroundImage)
+  assert.doesNotMatch(backdrop,/world-dnd/)
+  assert.notEqual(backdrop,'none')
+  const choices = section.locator('.cast-choice')
+  const select = section.locator('.cast-select')
+  assert.equal(await select.inputValue(),'0')
+  await choices.first().focus()
+  for (const [key,index] of [['ArrowRight',1],['ArrowLeft',0],['End',parties[0].members.length-1],['Home',0]]) {
+    await p.keyboard.press(key)
+    const name = cast[parties[0].members[index]][0]
+    await p.waitForFunction(value => document.querySelector('#personaggi .cast-name').textContent.includes(value),name)
+    assert.ok(await choices.nth(index).evaluate(el => el===document.activeElement))
+    assert.equal(await section.locator('.cast-choice[aria-pressed=true]').count(),1)
+    assert.equal(await choices.nth(index).getAttribute('aria-pressed'),'true')
+  }
+  for (const index of [0,6,7,parties.length-1]) {
+    await select.selectOption(String(index))
+    const story = series.find(s => s.slug===parties[index].slug)
+    await section.locator('.cast-watch').click()
+    await p.locator('#library[open]').waitFor()
+    assert.equal(await p.locator('#library-title').textContent(),story.title)
+    const { part } = parties[index]
+    const expected = story.episodes.filter(ep => !part || ep.title.startsWith('Parte '+part+' · '))
+    assert.ok(expected.length)
+    assert.deepEqual(await p.locator('#library .episode').evaluateAll(rows => rows.map(row => row.dataset.video)),
+      expected.map(ep => ep.id))
+    assert.equal(await p.locator('.campaign-start [data-video]').getAttribute('data-video'),expected[0].id)
+    await p.keyboard.press('Escape')
+    await p.locator('#library').waitFor({state:'hidden'})
+    assert.equal(await select.inputValue(),String(index))
+  }
+  assert.equal(await p.evaluate(() => document.documentElement.scrollWidth),1366)
+})
+
+// The outgoing portrait may still be fading. Check the incoming layer in
+// the requested slider and verify that the preview embeds both image sizes.
+function waitForLocalPortrait(page,selector,id) {
+  return page.waitForFunction(({selector,id}) => {
+    const section = document.querySelector(selector)
+    const layer = section.querySelector('.cast-layer')
+    const art = layer?.querySelector('img')
+    const thumbnail = section.querySelector('.cast-choice[aria-pressed=true] img')
+    return layer?.dataset.id===id && layer.classList.contains('ready') &&
+      art?.naturalWidth>=1000 && thumbnail?.naturalWidth===240 &&
+      [art,thumbnail].every(img => img.complete && img.currentSrc.startsWith('data:image/webp;'))
+  },{selector,id})
+}
+
+test('Personaggi su telefono, ritratti incorporati nella copia locale e selezione dopo la rotazione', async t => {
+  const p = await open(t, 390, 844, {local:true, hasTouch:true, reduced:true})
+  const section = p.locator('#giocate #personaggi')
+  await p.locator('.feature a[href="#personaggi"]').tap()
+  const select = section.locator('.cast-select')
+  const choices = section.locator('.cast-choice')
+  assert.equal(await select.locator('option').count(),parties.length)
+  const seen = new Set()
+  for (const [index,party] of parties.entries()) {
+    await select.selectOption(String(index))
+    assert.equal(await choices.count(),party.members.length)
+    for (const [i,id] of party.members.entries()) {
+      const name = cast[id][0]
+      assert.ok((await choices.nth(i).getAttribute('aria-label')).includes(name),name)
+      if (seen.has(id)) continue
+      await choices.nth(i).tap()
+      assert.ok((await section.locator('.cast-name').textContent()).includes(name),name)
+      assert.equal(await choices.nth(i).getAttribute('aria-pressed'),'true')
+      await waitForLocalPortrait(p,'#personaggi',id)
+      seen.add(id)
+    }
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth),390)
+  }
+  assert.deepEqual(seen,new Set(Object.keys(cast)))
+  await choices.first().tap()
+  await section.locator('.cast-prev').tap()
+  assert.equal(await choices.last().getAttribute('aria-pressed'),'true')
+  for (const [width,height] of [[844,390],[320,568]]) {
+    await p.setViewportSize({width,height})
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth),width)
+    assert.equal(await choices.last().getAttribute('aria-pressed'),'true')
+    assert.equal(await select.inputValue(),String(parties.length-1))
+  }
+  await section.locator('.cast-next').tap()
+  assert.equal(await choices.first().getAttribute('aria-pressed'),'true')
+  assert.ok(await section.evaluate(el => !el.getAnimations({subtree:true}).some(a => a.playState==='running')))
+})
+
+test('Special su telefono, due hero indipendenti e ritorno al PG scelto con movimento ridotto', async t => {
+  const p = await open(t, 390, 844, {local:true, hasTouch:true, reduced:true})
+  const party = p.locator('#personaggi')
+  const special = p.locator('section#special.cast.is-special')
+  const select = party.locator('.cast-select')
+  const choices = special.locator('.cast-choice')
+  await p.locator('.feature a[href="#personaggi"]').tap()
+  // Both scenes must already be in the scroll flow before visiting #special.
+  const first = await party.boundingBox()
+  const second = await special.boundingBox()
+  assert.ok(second.y>=first.y+first.height-1 && second.height>500 && Math.abs(second.width-390)<1)
+  assert.equal(await special.locator('.cast-select,.cast-watch').count(),0)
+  await select.selectOption('1')
+  await party.locator('.cast-choice').nth(1).tap()
+  const original = await party.locator('.cast-name').textContent()
+  await party.locator('a[href="#special"]').tap()
+  await p.waitForFunction(() => location.hash==='#special')
+  const names = [['orim','Orim'],['cuorescuro','Cuorescuro'],['gatto','Il Gatto']]
+  assert.equal(await choices.count(),names.length)
+  for (const [i,[id,name]] of names.entries()) {
+    const choice = choices.nth(i)
+    assert.ok((await choice.getAttribute('aria-label')).includes(name),name)
+    await choice.tap()
+    assert.equal(await special.locator('.cast-choice[aria-pressed=true]').count(),1)
+    assert.equal(await choice.getAttribute('aria-pressed'),'true')
+    assert.ok((await special.locator('.cast-name').textContent()).includes(name),name)
+    const bio = special.locator('.cast-line')
+    await bio.waitFor({state:'visible'})
+    assert.ok((await bio.innerText()).trim(),name)
+    await waitForLocalPortrait(p,'#special',id)
+    assert.equal(await party.locator('.cast-name').textContent(),original)
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth),390)
+  }
+  assert.equal(await choices.evaluateAll(nodes => new Set(nodes.map(el => el.querySelector('img').src)).size),3)
+  assert.ok(await special.evaluate(el => !el.getAnimations({subtree:true}).some(a => a.playState==='running')))
+  await special.locator('.cast-film').tap()
+  await p.locator('#cinema[open]').waitFor()
+  assert.equal(await p.locator('#film-title').textContent(),'Le origini del male')
+  await p.locator('#cinema .close').tap()
+  await special.locator('a[href="#personaggi"]').tap()
+  await p.waitForFunction(() => location.hash==='#personaggi')
+  await select.waitFor({state:'visible'})
+  await party.locator('.cast-watch').waitFor({state:'visible'})
+  assert.equal(await select.inputValue(),'1')
+  assert.equal(await party.locator('.cast-choice').nth(1).getAttribute('aria-pressed'),'true')
+  assert.equal(await party.locator('.cast-name').textContent(),original)
+  await waitForLocalPortrait(p,'#personaggi',parties[1].members[1])
+  await party.locator('.cast-next').tap()
+  assert.equal(await special.locator('.cast-name').textContent(),'Il Gatto')
+  assert.equal(await choices.last().getAttribute('aria-pressed'),'true')
 })
 
 test('Un nuovo mondo dal feed, ricerca sicura, filtro e protezione dai duplicati', async t => {
